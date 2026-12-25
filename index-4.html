@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>پنل من</title>
+<script async src="https://telegram.org/js/telegram-web-app.js" onload="initTg()"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#0f1726;color:#fff;font-family:Vazirmatn,system-ui,Tahoma,sans-serif;padding:16px 14px 110px;max-width:520px;margin:auto}
+h1{font-size:24px;margin-bottom:6px}h2{font-size:20px;margin:6px 0 14px}
+.mut{color:#8ea3bf;font-size:13px;line-height:1.8}
+.row{display:flex;gap:8px;align-items:center}.row>.grow{flex:1;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tile,.box{background:#1d2f48;border:1px solid #2a4160;border-radius:18px;padding:14px}
+.box{margin-bottom:10px}
+.tile{cursor:pointer;min-height:120px}.tile i{font-style:normal;font-size:28px;display:block;margin-bottom:10px}
+.tile b{display:block;font-size:17px}
+input,select,textarea,button{font:inherit;font-size:15px;border-radius:12px;border:1px solid #2a4160;background:#14223a;color:#fff;padding:11px;width:100%}
+textarea{min-height:100px}
+button{background:#2f6fd6;border:0;cursor:pointer;width:auto;white-space:nowrap}
+button.g{background:#2a4160}button.full{width:100%;margin-top:8px}
+.stack>*{margin-bottom:8px}
+.back{background:#2a4160;margin-bottom:10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item>div{min-width:0;overflow-wrap:anywhere}
+.up{color:#4fd8a4}.down{color:#ff8fa8}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal button{padding:9px 0;background:#14223a;width:100%}
+.cal .off{color:#ff8fa8}.cal .now{background:#2f6fd6}.cal .sel{outline:2px solid #ffd27a}.cal .has{border-bottom:3px solid #4fd8a4}
+.board{display:grid;gap:8px;max-width:300px;margin:10px auto}
+.board button{aspect-ratio:1;font-size:28px;background:#14223a;width:100%;padding:0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fa=n=>Number(n).toLocaleString('fa-IR');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('p_'+k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem('p_'+k,JSON.stringify(v))}catch(e){alert('ذخیره نشد: حافظه در دسترس نیست')}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const latin=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const num=s=>Number(latin(s).replace(/[,٬\s]/g,''));
+
+/* تاریخ شمسی */
+const noon=(d=new Date())=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const jf=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});
+const jal=d=>{const p={};jf.formatToParts(d).forEach(x=>p[x.type]=parseInt(x.value));return{y:p.year,m:p.month,d:p.day}};
+const key=d=>{const j=jal(d);return`${j.y}-${j.m}-${j.d}`};
+const MONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const pd=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const jText=d=>{const j=jal(d);return`${pd(j.d)} ${MONTHS[j.m-1]} ${pd(j.y)}`};
+const HOL={'1-1':'نوروز','1-2':'نوروز','1-3':'نوروز','1-4':'نوروز','1-12':'روز جمهوری اسلامی','1-13':'روز طبیعت','3-14':'رحلت امام خمینی','3-15':'قیام ۱۵ خرداد','11-22':'پیروزی انقلاب','12-29':'ملی شدن صنعت نفت'};
+const OCC={'2-25':'بزرگداشت فردوسی','7-20':'بزرگداشت حافظ','8-7':'بزرگداشت کوروش','9-30':'شب یلدا','11-10':'جشن سده','12-5':'سپندارمذگان'};
+
+/* تلگرام */
+let tg=null,view='home';
+function initTg(){const w=window.Telegram&&Telegram.WebApp;if(!w||!w.initData)return;tg=w;tg.ready();tg.expand();
+ try{tg.setHeaderColor('#0f1726');tg.setBackgroundColor('#0f1726')}catch(e){}
+ tg.BackButton.onClick(()=>go('home'));go(view)}
+function go(v){view=v;clearInterval(window.rt);if(tg)v==='home'?tg.BackButton.hide():tg.BackButton.show();V[v]();scrollTo(0,0)}
+const page=(title,html)=>{$('#app').innerHTML=`<button class="back" onclick="go('home')">→ بازگشت</button><h2>${title}</h2>${html}`};
+const del=(k,id,v)=>{if(!confirm('حذف شود؟'))return;save(k,load(k,[]).filter(x=>x.id!==id));go(v||view)};
+
+const V={};
+V.home=()=>{const name=tg?.initDataUnsafe?.user?.first_name||load('name','');
+ const tiles=[['cal','📅','تقویم','تاریخ و مناسبت‌ها'],['rates','📈','نرخ ارز','قیمت‌های به‌روز'],['notes','📝','یادداشت‌ها','دفترچه شخصی'],['health','❤️','سلامت','آب، خواب و دارو'],['music','🎵','موزیک','پلی‌لیست‌های من'],['remind','🔔','یادآورها','مدیریت برنامه‌ها'],['fun','🎮','سرگرمی','بازی و تفریح'],['money','👛','مدیریت مالی','دخل و خرج'],['calc','🧮','ماشین حساب','محاسبه سریع'],['lang','🇬🇧','یادگیری زبان','آموزش انگلیسی']];
+ $('#app').innerHTML=`<button class="g" style="float:left" onclick="go('settings')" aria-label="تنظیمات">⚙️</button><h1>سلام ${esc(name)} 👋</h1><div class="mut">امروز چه برنامه‌ای داری؟</div>
+ <div class="grid"><div class="box"><div class="mut">امروز</div><b>${jText(noon())}</b><div class="mut" dir="ltr" style="text-align:right">${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</div></div><div class="box" id="wx"></div></div>
+ <h2>پنل اصلی</h2><div class="grid">${tiles.map(t=>`<div class="tile" onclick="go('${t[0]}')"><i>${t[1]}</i><b>${t[2]}</b><span class="mut">${t[3]}</span></div>`).join('')}</div>`;
+ drawWx();getWx()};
+
+/* هوا: Open-Meteo */
+const WX_URL='https://api.open-meteo.com/v1/forecast?latitude=36.297,35.840&longitude=59.606,50.939&current=temperature_2m,weather_code&timezone=Asia%2FTehran';
+const sky=c=>c===0?'☀️ صاف':c<=2?'🌤 کمی ابری':c===3?'☁️ ابری':c<=48?'🌫 مه':c<=67?'🌧 بارانی':c<=77?'❄️ برفی':c<=82?'🌦 رگبار':c<=86?'🌨 بارش برف':'⛈ رعدوبرق';
+function drawWx(){const el=$('#wx');if(!el)return;const w=load('wx',null),fresh=w&&Date.now()-w.at<3*36e5;
+ el.innerHTML='<div class="mut">آب و هوا</div>'+['مشهد','کرج'].map((n,i)=>`<div><b>${n}: ${fresh?fa(Math.round(w.c[i].t))+'°':'—'}</b><div class="mut">${fresh?sky(w.c[i].code):'در دسترس نیست'}</div></div>`).join('')}
+async function getWx(){const w=load('wx',null);if(w&&Date.now()-w.at<6e5)return;
+ try{const r=await fetch(WX_URL);if(!r.ok)return;const j=await r.json();save('wx',{at:Date.now(),c:j.map(x=>({t:x.current.temperature_2m,code:x.current.weather_code}))});drawWx()}catch(e){}}
+
+/* تقویم */
+let sel=noon();
+V.cal=()=>{const j=jal(sel),first=add(sel,1-j.d),ev=load('events',[]);
+ let days=[],d=first;while(jal(d).m===j.m){days.push(d);d=add(d,1)}
+ const pad=(first.getDay()+1)%7,today=key(noon()),k=key(sel),md=`${j.m}-${j.d}`;
+ page('تقویم',`<div class="box"><div class="row"><button class="g" onclick="month(-1)">‹ قبل</button><b class="grow" style="text-align:center">${MONTHS[j.m-1]} ${pd(j.y)}</b><button class="g" onclick="month(1)">بعد ›</button></div>
+ <div class="cal" style="margin-top:10px">${['ش','ی','د','س','چ','پ','ج'].map(x=>`<span class="mut">${x}</span>`).join('')}${'<span></span>'.repeat(pad)}
+ ${days.map(x=>{const q=jal(x),K=key(x);return`<button class="${x.getDay()===5||HOL[q.m+'-'+q.d]?'off':''} ${K===today?'now':''} ${K===k?'sel':''} ${ev.some(e=>e.day===K)?'has':''}" onclick="pick(${x.getTime()})">${pd(q.d)}</button>`}).join('')}</div>
+ <button class="full g" onclick="pick(${noon().getTime()})">برو به امروز</button></div>
+ <div class="box"><b>${jText(sel)}</b><div class="mut">${[HOL[md]&&HOL[md]+' (تعطیل)',OCC[md]].filter(Boolean).join('، ')||'مناسبت شمسی ثبت نشده'}</div></div>
+ ${ev.filter(e=>e.day===k).map(e=>`<div class="box item"><div>${esc(e.text)}</div><button class="g" onclick="del('events','${e.id}')">حذف</button></div>`).join('')}
+ <div class="row"><input id="ev" placeholder="رویداد جدید"><button onclick="addEvent()">افزودن</button></div>`)};
+window.pick=t=>{sel=new Date(t);V.cal()};
+window.month=n=>{const j=jal(sel);let d=add(sel,1-j.d);d=n>0?add(d,32):add(d,-1);sel=add(d,1-jal(d).d);V.cal()};
+window.addEvent=()=>{const t=$('#ev').value.trim();if(!t)return;save('events',[...load('events',[]),{id:uid(),day:key(sel),text:t}]);V.cal()};
+
+/* نرخ ارز: داده از مخزن iran-market روی گیت‌هاب */
+const SRC='https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/';
+V.rates=()=>{page('نرخ ارز','<div id="r" class="mut">در حال دریافت…</div>');getRates()};
+async function getRates(){let data,old=false;
+ for(const f of ['popular.json','latest-toman.json']){try{const r=await fetch(SRC+f,{cache:'no-store'});if(!r.ok)continue;const j=await r.json();if(Array.isArray(j.data)&&j.data.length){data=j.data;save('rates',data);break}}catch(e){}}
+ if(!data){data=load('rates',null);old=true}
+ if(view!=='rates')return;
+ if(!data){$('#r').innerHTML='دریافت قیمت ممکن نشد. اینترنت یا VPN را بررسی کنید.<button class="full" onclick="go(\'rates\')">تلاش دوباره</button>';return}
+ const list=data.filter(x=>x.currency==='IRT'||x.currency==='IRR').slice(0,30).map(x=>({n:x.name_fa||x.symbol,p:x.currency==='IRR'?x.price/10:+x.price,c:+x.change_pct||0,t:x.timestamp_jalali||'',s:x.stale}));
+ $('#r').innerHTML=`${old?'<div class="box down">آخرین قیمت ذخیره‌شده (به‌روز نیست)</div>':''}
+ <div class="box stack"><b>تبدیل به تومان</b><input id="amt" inputmode="decimal" placeholder="مقدار" oninput="conv()"><select id="cur" onchange="conv()">${list.map(x=>`<option value="${x.p}">${esc(x.n)}</option>`).join('')}</select><b id="cv"></b></div>
+ ${list.map(x=>`<div class="box item"><div><b>${esc(x.n)}</b><div class="mut">${esc(x.t)}${x.s?' • قدیمی':''}</div></div><div style="text-align:left"><b>${fa(Math.round(x.p))}</b> <span class="mut">تومان</span><div class="${x.c<0?'down':'up'}" dir="ltr">${fa(x.c)}٪</div></div></div>`).join('')}
+ <button class="full" onclick="go('rates')">به‌روزرسانی</button><div class="mut">منبع: Iran Market (گیت‌هاب)</div>`}
+window.conv=()=>{const a=num($('#amt').value);$('#cv').textContent=a?fa(Math.round(a*$('#cur').value))+' تومان':''};
+
+/* یادداشت */
+let editing=null;
+V.notes=()=>{const n=load('notes',[]),e=n.find(x=>x.id===editing);
+ page('یادداشت‌ها',`<div class="box stack"><input id="nt" placeholder="عنوان" value="${esc(e?.title||'')}"><textarea id="nb" placeholder="متن">${esc(e?.body||'')}</textarea><button onclick="saveNote()">${e?'ذخیره تغییرات':'افزودن'}</button></div>
+ ${n.map(x=>`<div class="box"><b>${esc(x.title)}</b><div class="mut" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.body)}</div><div class="row"><button class="g" onclick="editNote('${x.id}')">ویرایش</button><button class="g" onclick="del('notes','${x.id}')">حذف</button></div></div>`).join('')}`)};
+window.editNote=id=>{editing=id;V.notes();scrollTo(0,0)};
+window.saveNote=()=>{const title=$('#nt').value.trim(),body=$('#nb').value.trim();if(!title&&!body)return;let n=load('notes',[]);const o={id:editing||uid(),title:title||'بدون عنوان',body};
+ n=n.some(x=>x.id===o.id)?n.map(x=>x.id===o.id?o:x):[o,...n];save('notes',n);editing=null;V.notes()};
+
+/* سلامت */
+const day=()=>load('h_'+key(noon()),{water:0,sleep:'',taken:[]});
+const setDay=h=>save('h_'+key(noon()),h);
+V.health=()=>{const h=day(),m=load('meds',[]);
+ page('سلامت',`<div class="box"><b>💧 آب امروز: ${fa(h.water)} لیوان</b><div class="row" style="margin-top:8px"><button onclick="water(1)">+ یک لیوان</button><button class="g" onclick="water(-1)">−</button></div></div>
+ <div class="box"><b>😴 ساعت خواب دیشب</b><input id="sl" inputmode="decimal" value="${esc(h.sleep)}" onchange="sleep(this.value)" style="margin-top:8px"></div>
+ <h2>داروها</h2>${m.map(x=>`<div class="box item"><label class="row"><input type="checkbox" style="width:22px;height:22px" ${h.taken.includes(x.id)?'checked':''} onchange="take('${x.id}',this.checked)"><span>${esc(x.name)} <span class="mut">${esc(x.time)}</span></span></label><button class="g" onclick="del('meds','${x.id}')">حذف</button></div>`).join('')}
+ <div class="box stack"><input id="mn" placeholder="نام دارو"><input id="mt" type="time"><button onclick="addMed()">افزودن دارو</button></div>`)};
+window.water=n=>{const h=day();h.water=Math.max(0,h.water+n);setDay(h);V.health()};
+window.sleep=v=>{const h=day();h.sleep=v;setDay(h)};
+window.take=(id,on)=>{const h=day();h.taken=h.taken.filter(x=>x!==id);if(on)h.taken.push(id);setDay(h)};
+window.addMed=()=>{const name=$('#mn').value.trim();if(!name)return;save('meds',[...load('meds',[]),{id:uid(),name,time:$('#mt').value}]);V.health()};
+
+/* موزیک: فایل‌های گوشی در IndexedDB */
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('panel-music',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(mode,fn)=>{const db=await idb();return new Promise((ok,no)=>{const t=db.transaction('songs',mode),r=fn(t.objectStore('songs'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const player=new Audio();let songs=[],cur=null,list='همه';
+function play(id){const s=songs.find(x=>x.id===id);if(!s)return;URL.revokeObjectURL(player.src);player.src=URL.createObjectURL(s.blob);player.play().catch(()=>{});cur=id;if(view==='music')drawMusic()}
+const shown=()=>songs.filter(s=>list==='همه'||s.list===list);
+player.onended=()=>{const l=shown(),i=l.findIndex(s=>s.id===cur);if(l.length)play(l[(i+1)%l.length].id)};
+V.music=async()=>{page('موزیک','<div class="mut">…</div>');try{songs=await tx('readonly',s=>s.getAll())}catch(e){page('موزیک','<div class="box">حافظه فایل در این مرورگر در دسترس نیست.</div>');return}if(view==='music')drawMusic()};
+function drawMusic(){const lists=['همه',...new Set(songs.map(s=>s.list))],s=songs.find(x=>x.id===cur);
+ page('موزیک',`<div class="box stack"><input id="pl" placeholder="نام پلی‌لیست (مثلاً ورزش)"><input type="file" accept="audio/*" multiple onchange="addSongs(this.files)"></div>
+ ${s?`<div class="box"><b>${esc(s.name)}</b><div class="row" style="margin-top:8px"><button onclick="player.paused?player.play():player.pause()">⏯ پخش / توقف</button><button class="g" onclick="player.onended()">بعدی</button></div></div>`:''}
+ <select onchange="list=this.value;drawMusic()" style="margin-bottom:10px">${lists.map(l=>`<option ${l===list?'selected':''}>${esc(l)}</option>`).join('')}</select>
+ ${shown().map(x=>`<div class="box item"><div onclick="play('${x.id}')">▶ ${esc(x.name)}</div><button class="g" onclick="delSong('${x.id}')">حذف</button></div>`).join('')}`)}
+window.addSongs=async files=>{const pl=$('#pl').value.trim()||'آهنگ‌های من';try{for(const f of files)await tx('readwrite',s=>s.put({id:uid(),name:f.name.replace(/\.[^.]+$/,''),list:pl,blob:f}))}catch(e){alert('فضای کافی نیست')}V.music()};
+window.delSong=async id=>{if(!confirm('حذف شود؟'))return;await tx('readwrite',s=>s.delete(id));if(id===cur){player.pause();cur=null}V.music()};
+
+/* یادآور */
+V.remind=()=>{const r=load('rem',[]).sort((a,b)=>a.at-b.at);
+ page('یادآورها',`<div class="box stack"><input id="rt" placeholder="چه کاری؟"><input id="rd" type="datetime-local"><button onclick="addRem()">افزودن</button><div class="mut">هشدار فقط وقتی مینی‌اپ باز است نمایش داده می‌شود.</div></div>
+ ${r.map(x=>`<div class="box item"><div><b>${esc(x.text)}</b><div class="mut ${x.at<Date.now()?'down':''}">${jText(new Date(x.at))} — ${new Date(x.at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}</div></div><button class="g" onclick="del('rem','${x.id}')">حذف</button></div>`).join('')}`)};
+window.addRem=()=>{const text=$('#rt').value.trim(),at=new Date($('#rd').value).getTime();if(!text||!at){alert('متن و زمان را وارد کنید');return}save('rem',[...load('rem',[]),{id:uid(),text,at}]);V.remind()};
+function checkRem(){const r=load('rem',[]),due=r.filter(x=>!x.done&&x.at<=Date.now());if(!due.length)return;due.forEach(x=>x.done=true);save('rem',r);alert('🔔 '+due.map(x=>x.text).join('\n'))}
+setInterval(checkRem,15000);
+
+/* مالی */
+V.money=()=>{const all=load('tx',[]),now=jal(noon()),m=all.filter(x=>x.y===now.y&&x.m===now.m);
+ const sum=t=>m.filter(x=>x.type===t).reduce((a,x)=>a+x.amount,0),i=sum('in'),o=sum('out');
+ page('مدیریت مالی',`<div class="box"><div class="mut">${MONTHS[now.m-1]} — مانده</div><h2 class="${i-o<0?'down':'up'}">${fa(i-o)} تومان</h2><div class="row"><span class="grow up">دخل: ${fa(i)}</span><span class="grow down">خرج: ${fa(o)}</span></div></div>
+ <div class="box stack"><select id="ty"><option value="out">خرج</option><option value="in">دخل</option></select><input id="am" inputmode="numeric" placeholder="مبلغ (تومان)"><input id="ds" placeholder="بابت چه؟"><button onclick="addTx()">ثبت</button></div>
+ ${all.slice().reverse().map(x=>`<div class="box item"><div><b class="${x.type==='in'?'up':'down'}">${x.type==='in'?'+':'−'} ${fa(x.amount)}</b><div class="mut">${esc(x.text)} • ${pd(x.d)} ${MONTHS[x.m-1]} ${pd(x.y)}</div></div><button class="g" onclick="del('tx','${x.id}')">حذف</button></div>`).join('')}`)};
+window.addTx=()=>{const amount=num($('#am').value);if(!(amount>0)){alert('مبلغ درست وارد کنید');return}save('tx',[...load('tx',[]),{id:uid(),type:$('#ty').value,amount,text:$('#ds').value.trim(),...jal(noon())}]);V.money()};
+
+/* بازی‌ها */
+V.fun=()=>page('سرگرمی',`<div class="stack"><button class="full" onclick="ttt()">❌⭕ دوز</button><button class="full" onclick="memory()">🧠 بازی حافظه</button><button class="full" onclick="guess()">🔢 حدس عدد</button></div><div id="game"></div>`);
+window.ttt=()=>{let b=Array(9).fill(''),over='';
+ const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+ const win=p=>L.some(l=>l.every(i=>b[i]===p));
+ const draw=()=>{$('#game').innerHTML=`<div class="board" style="grid-template-columns:repeat(3,1fr)">${b.map((v,i)=>`<button data-i="${i}">${v}</button>`).join('')}</div><div style="text-align:center">${over}</div>`;
+  document.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>move(+x.dataset.i))};
+ const move=i=>{if(over||b[i])return;b[i]='❌';if(win('❌'))over='بردی! 🎉';else{const free=b.map((v,i)=>v?null:i).filter(v=>v!==null);
+  if(!free.length)over='مساوی';else{const finds=p=>free.find(f=>{b[f]=p;const w=win(p);b[f]='';return w});
+  const c=finds('⭕')??finds('❌')??(free.includes(4)?4:free[Math.random()*free.length|0]);b[c]='⭕';if(win('⭕'))over='باختی!';else if(free.length===1)over='مساوی'}}draw()};
+ draw()};
+window.memory=()=>{const c=[...'🍎🍌🍇🍓🍒🥝🍍🥕'];const d=[...c,...c].map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ $('#game').innerHTML=`<div class="board" style="grid-template-columns:repeat(4,1fr)">${d.map(()=>'<button></button>').join('')}</div><div id="ms" style="text-align:center"></div>`;
+ let open=[],tries=0,found=0;const bs=$('#game').querySelectorAll('button');
+ bs.forEach((b,i)=>b.onclick=()=>{if(open.length===2||b.textContent)return;b.textContent=d[i];open.push(i);if(open.length<2)return;tries++;
+  if(d[open[0]]===d[open[1]]){open=[];found++;if(found===8)$('#ms').textContent=`تمام شد با ${fa(tries)} تلاش 🎉`}else setTimeout(()=>{open.forEach(k=>bs[k].textContent='');open=[]},700)})};
+window.guess=()=>{const n=1+(Math.random()*100|0);let c=0;
+ $('#game').innerHTML=`<div class="box stack"><div>عددی بین ۱ تا ۱۰۰ انتخاب کردم</div><input id="gs" inputmode="numeric"><button id="gb">حدس</button><b id="go"></b></div>`;
+ $('#gb').onclick=()=>{const v=num($('#gs').value);if(!v)return;c++;$('#go').textContent=v===n?`درسته! با ${fa(c)} تلاش 🎉`:v<n?'بزرگ‌تر ⬆️':'کوچک‌تر ⬇️'}};
+
+/* ماشین حساب */
+V.calc=()=>page('ماشین حساب',`<div class="box stack"><input id="a" inputmode="decimal" placeholder="عدد اول"><select id="op"><option>+</option><option>−</option><option>×</option><option>÷</option><option value="%">درصد (b٪ از a)</option></select><input id="b" inputmode="decimal" placeholder="عدد دوم"><button onclick="calc()">محاسبه</button><h2 id="res"></h2></div>`);
+window.calc=()=>{const a=num($('#a').value),b=num($('#b').value),r={'+':a+b,'−':a-b,'×':a*b,'÷':a/b,'%':a*b/100}[$('#op').value];$('#res').textContent=Number.isFinite(r)?fa(r):'نامعتبر'};
+
+/* یادگیری انگلیسی: جعبه لایتنر */
+const WORDS='hello=سلام|goodbye=خداحافظ|thank you=متشکرم|please=لطفاً|sorry=متأسفم|water=آب|bread=نان|house=خانه|family=خانواده|friend=دوست|work=کار|school=مدرسه|book=کتاب|time=زمان|day=روز|night=شب|today=امروز|tomorrow=فردا|yesterday=دیروز|money=پول|food=غذا|car=ماشین|city=شهر|door=در|window=پنجره|happy=خوشحال|sad=غمگین|big=بزرگ|small=کوچک|new=جدید|old=قدیمی|good=خوب|bad=بد|eat=خوردن|drink=نوشیدن|sleep=خوابیدن|go=رفتن|come=آمدن|read=خواندن|write=نوشتن|speak=صحبت کردن|listen=گوش دادن|buy=خریدن|sell=فروختن|learn=یاد گرفتن|help=کمک کردن|weather=آب و هوا|health=سلامتی|travel=سفر|question=سؤال'.split('|').map(x=>x.split('='));
+const PHRASES=[['How are you?','حالت چطوره؟'],['What is your name?','اسمت چیه؟'],['My name is ...','اسم من ... است'],['Nice to meet you.','از آشنایی با شما خوشبختم'],['Where are you from?','اهل کجایی؟'],['How much is it?','قیمتش چنده؟'],['Where is the station?','ایستگاه کجاست؟'],['I don\'t understand.','متوجه نمی‌شوم'],['Can you help me?','می‌توانید کمکم کنید؟'],['Please speak slowly.','لطفاً آهسته صحبت کنید'],['What time is it?','ساعت چنده؟'],['Have a nice day!','روز خوبی داشته باشید!']];
+const allWords=()=>[...WORDS,...load('words',[])];
+const say=t=>{if(!window.speechSynthesis){alert('تلفظ صوتی در این مرورگر پشتیبانی نمی‌شود');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;speechSynthesis.speak(u)};
+const spk=t=>`<button class="g" data-t="${esc(t)}" onclick="say(this.dataset.t)">🔊</button>`;
+V.lang=()=>{const box=load('leit',{}),w=allWords(),done=w.filter(x=>(box[x[0]]?.lv||0)>=4).length,due=w.filter(x=>!(box[x[0]]?.next>Date.now())).length;
+ page('یادگیری انگلیسی',`<div class="box"><b>یادگرفته‌شده: ${fa(done)} از ${fa(w.length)}</b><div class="mut">آماده مرور: ${fa(due)}</div></div>
+ <button class="full" onclick="card()">🗂 مرور لغت‌ها</button><button class="full" onclick="quiz()">❓ آزمون چهارگزینه‌ای</button><button class="full" onclick="phrases()">💬 جمله‌های روزمره</button>
+ <div id="study" style="margin-top:12px"></div>
+ <div class="box stack" style="margin-top:12px"><b>لغت خودتان</b><input id="en" dir="ltr" placeholder="English word"><input id="pe" placeholder="معنی فارسی"><button onclick="addWord()">افزودن</button></div>`)};
+window.card=()=>{const box=load('leit',{}),q=allWords().filter(x=>!(box[x[0]]?.next>Date.now()));
+ if(!q.length){$('#study').innerHTML='<div class="box">مرور امروز تمام شد 🎉</div>';return}
+ const [en,pe]=q[Math.random()*q.length|0];
+ $('#study').innerHTML=`<div class="box" style="text-align:center"><h1 dir="ltr">${esc(en)}</h1>${spk(en)}<div id="ans" hidden><h2 style="margin-top:10px">${esc(pe)}</h2><div class="row" style="justify-content:center"><button id="yes">بلد بودم ✅</button><button class="g" id="no">بلد نبودم</button></div></div><button class="full g" id="show">نمایش معنی</button></div>`;
+ $('#show').onclick=()=>{$('#ans').hidden=false;$('#show').hidden=true};
+ const mark=ok=>{const b=load('leit',{}),lv=ok?Math.min((b[en]?.lv||0)+1,5):0,gap=[0,1,2,4,7,15][lv];b[en]={lv,next:ok?add(noon(),gap).setHours(0,0,0,0):0};save('leit',b);card()};
+ $('#yes').onclick=()=>mark(true);$('#no').onclick=()=>mark(false)};
+const mix=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+window.quiz=()=>{const w=allWords(),a=w[Math.random()*w.length|0],opts=mix([a[1],...mix([...new Set(w.map(x=>x[1]).filter(m=>m!==a[1]))]).slice(0,3)]);
+ $('#study').innerHTML=`<div class="box" style="text-align:center"><h1 dir="ltr">${esc(a[0])}</h1>${spk(a[0])}${opts.map(o=>`<button class="full g opt">${esc(o)}</button>`).join('')}<b id="qr"></b><button class="full" onclick="quiz()">سؤال بعدی</button></div>`;
+ document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{$('#qr').textContent=b.textContent===a[1]?'درست ✅':`نادرست ❌ — ${a[1]}`})};
+window.phrases=()=>{$('#study').innerHTML=PHRASES.map(([en,pe])=>`<div class="box item"><div><b dir="ltr" style="display:block;text-align:right">${esc(en)}</b><span class="mut">${pe}</span></div>${spk(en)}</div>`).join('')};
+window.addWord=()=>{const en=$('#en').value.trim(),pe=$('#pe').value.trim();if(!en||!pe){alert('هر دو قسمت را پر کنید');return}if(allWords().some(x=>x[0].toLowerCase()===en.toLowerCase())){alert('این لغت قبلاً هست');return}save('words',[...load('words',[]),[en,pe]]);V.lang()};
+
+/* تنظیمات و پشتیبان */
+V.settings=()=>page('تنظیمات',`<div class="box stack"><input id="nm" placeholder="اسم شما" value="${esc(load('name',''))}"><button onclick="save('name',$('#nm').value.trim());go('home')">ذخیره اسم</button></div>
+ <div class="box stack"><b>پشتیبان‌گیری</b><div class="mut">اطلاعات فقط روی همین گوشی است (آهنگ‌ها در پشتیبان نیستند).</div><textarea id="bk" dir="ltr"></textarea><div class="row"><button onclick="backup()">ساخت و کپی</button><button class="g" onclick="restore()">بازیابی</button></div></div>`);
+window.backup=()=>{const o={};Object.keys(localStorage).filter(k=>k.startsWith('p_')).forEach(k=>o[k]=localStorage.getItem(k));const t=$('#bk');t.value=JSON.stringify(o);t.select();navigator.clipboard?.writeText(t.value).catch(()=>{});document.execCommand('copy')};
+window.restore=()=>{try{const o=JSON.parse($('#bk').value);if(!confirm('اطلاعات فعلی جایگزین شود؟'))return;Object.entries(o).forEach(([k,v])=>k.startsWith('p_')&&localStorage.setItem(k,v));go('home')}catch(e){alert('متن پشتیبان معتبر نیست')}};
+
+go('home');checkRem();
+</script>
+</body>
+</html>

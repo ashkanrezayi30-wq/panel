@@ -1,0 +1,23 @@
+name: news
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 news.py
+      - name: publish to data branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && cp news.json out/ && cd out
+          git init -q -b data
+          git config user.name news-bot
+          git config user.email news-bot@users.noreply.github.com
+          git add news.json && git commit -qm news
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data

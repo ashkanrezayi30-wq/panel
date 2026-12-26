@@ -229,7 +229,7 @@ const skyIcon=c=>c<=1?'sun':c<=48?'cloud':(c>=71&&c<=77)||c===85||c===86?'snow':
 document.body.insertAdjacentHTML('afterbegin',DEFS);
 
 V.home=()=>{const name=tg?.initDataUnsafe?.user?.first_name||load('name',''),now=new Date(),j=jal(noon());
- const tiles=[['cal','تقویم','تاریخ و مناسبت‌ها'],['rates','نرخ ارز','قیمت‌های به‌روز'],['notes','یادداشت‌ها','دفترچه شخصی'],['health','سلامت','آب، خواب و دارو'],['music','موزیک','پلی‌لیست‌های من'],['remind','یادآورها','مدیریت برنامه‌ها'],['fun','سرگرمی','بازی و تفریح'],['money','مدیریت مالی','حساب و اقساط'],['news','روزنامه','اخبار ایران و جهان'],['lang','یادگیری زبان','آموزش انگلیسی'],['foot','فوتبال','پنج لیگ، نتایج زنده']];
+ const tiles=[['cal','تقویم','مناسبت‌ها و یادآور'],['rates','نرخ ارز','قیمت‌های به‌روز'],['notes','یادداشت‌ها','دفترچه شخصی'],['music','موزیک','پلی‌لیست‌های من'],['fun','سرگرمی','بازی و تفریح'],['money','مدیریت مالی','حساب و اقساط'],['news','روزنامه','اخبار ایران و جهان'],['foot','فوتبال','پنج لیگ، نتایج زنده']];
  $('#app').innerHTML=`<div class="hello"><div><h1>سلام <bdi>${esc(name)}</bdi> 👋</h1><div class="mut">امروز چه برنامه‌ای داری؟</div></div><button class="gear" onclick="go('settings')" aria-label="تنظیمات">${ICON.gear}</button></div>
  <div class="top"><div class="hc"><h3>📅 امروز</h3><div class="dt">${ICON.cal}<div style="text-align:center"><div class="day">${pd(j.d)}</div><div class="mon">${MONTHS[j.m-1]} ${pd(j.y)}</div></div></div>
  <div class="mut" dir="ltr" style="text-align:left;margin-top:6px">${now.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}<br>${now.toLocaleDateString('en-US',{weekday:'long'})} / ${now.toLocaleDateString('fa-IR',{weekday:'long'})}</div></div>
@@ -250,19 +250,26 @@ let sel=noon();
 V.cal=()=>{const j=jal(sel),first=add(sel,1-j.d),ev=load('events',[]),today=key(noon()),k=key(sel),md=`${j.m}-${j.d}`;
  let days=[],d=first;while(jal(d).m===j.m){days.push(d);d=add(d,1)}
  const pad=(first.getDay()+1)%7,hol=[HOL[md],OCC[md]].filter(Boolean),list=ev.filter(e=>e.day===k).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const rm=load('rem',[]).sort((a,b)=>a.at-b.at),dayRm=rm.filter(x=>key(new Date(x.at))===k),nextRm=rm.filter(x=>x.at>Date.now()&&key(new Date(x.at))!==k);
+ const remRow=(x,full)=>`<div class="cell"><i class="stripe" style="background:#ff9f0a"></i><div class="grow">🔔 ${esc(x.text)}<div class="sub">${full?jText(new Date(x.at))+' — ':''}${new Date(x.at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}${x.at<Date.now()?' • گذشته':''}</div></div><button class="lnk red" onclick="del('rem','${x.id}')">حذف</button></div>`;
  $('#app').innerHTML=`<div class="bar"><button class="lnk red" onclick="go('home')">‹ خانه</button><span class="grow"></span><button class="lnk red" onclick="pick(${noon().getTime()})">امروز</button><button class="lnk red plus" aria-label="رویداد جدید" onclick="$('#sheet').hidden=false;$('#ev').focus()">＋</button></div>
  <div class="bar"><h1 class="big">${MONTHS[j.m-1]} <span class="red">${pd(j.y)}</span></h1><span class="grow"></span><button class="lnk red" aria-label="ماه قبل" onclick="month(-1)">›</button><button class="lnk red" aria-label="ماه بعد" onclick="month(1)">‹</button></div>
  <div class="ios-cal" id="grid">${['ش','ی','د','س','چ','پ','ج'].map(x=>`<span class="wd">${x}</span>`).join('')}${'<span></span>'.repeat(pad)}
- ${days.map(x=>{const q=jal(x),K=key(x);return`<button class="d ${x.getDay()===5||HOL[q.m+'-'+q.d]?'off':''} ${K===today?'now':''} ${K===k?'sel':''}" onclick="pick(${x.getTime()})"><b>${pd(q.d)}</b><small>${pd(x.getDate())}</small><i class="${ev.some(e=>e.day===K)?'dot':''}"></i></button>`}).join('')}</div>
+ ${days.map(x=>{const q=jal(x),K=key(x);return`<button class="d ${x.getDay()===5||HOL[q.m+'-'+q.d]?'off':''} ${K===today?'now':''} ${K===k?'sel':''}" onclick="pick(${x.getTime()})"><b>${pd(q.d)}</b><small>${pd(x.getDate())}</small><i class="${ev.some(e=>e.day===K)||rm.some(x=>key(new Date(x.at))===K)?'dot':''}"></i></button>`}).join('')}</div>
  <div class="sec">${jText(sel)} <span dir="ltr">• ${sel.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</span></div>
  <div class="group">${hol.map((h,i)=>`<div class="cell"><i class="stripe" style="background:${i===0&&HOL[md]?'#ff453a':'#30d158'}"></i><div class="grow">${h}<div class="sub">تمام روز</div></div></div>`).join('')}
  ${list.map(e=>`<div class="cell"><i class="stripe" style="background:#0a84ff"></i><div class="grow">${esc(e.text)}<div class="sub">${e.time?pd(esc(e.time)):'تمام روز'}</div></div><button class="lnk red" onclick="del('events','${e.id}')">حذف</button></div>`).join('')}
- ${hol.length||list.length?'':'<div class="cell sub">رویدادی نیست</div>'}</div>
- <div class="group stack" id="sheet" hidden style="padding:12px"><input id="ev" placeholder="عنوان رویداد"><input id="et" type="time"><button onclick="addEvent()">افزودن</button></div>`;
+ ${dayRm.map(x=>remRow(x)).join('')}
+ ${hol.length||list.length||dayRm.length?'':'<div class="cell sub">رویدادی نیست</div>'}</div>
+ <div class="group stack" id="sheet" hidden style="padding:12px"><input id="ev" placeholder="عنوان رویداد"><input id="et" type="time"><label class="row"><input type="checkbox" id="er" style="width:22px;height:22px"><span>🔔 یادآوری کن (ساعت لازم است)</span></label><button onclick="addEvent()">افزودن</button><div class="mut">هشدار فقط وقتی مینی‌اپ باز است نمایش داده می‌شود.</div></div>
+ ${nextRm.length?`<div class="sec">یادآورهای پیش رو</div><div class="group">${nextRm.map(x=>remRow(x,true)).join('')}</div>`:''}`;
  let x0=null,g=$('#grid');g.ontouchstart=e=>x0=e.touches[0].clientX;g.ontouchend=e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>60)month(dx>0?1:-1)}};
 window.pick=t=>{sel=new Date(t);V.cal()};
 window.month=n=>{const j=jal(sel);let d=add(sel,1-j.d);d=n>0?add(d,32):add(d,-1);sel=add(d,1-jal(d).d);V.cal()};
-window.addEvent=()=>{const t=$('#ev').value.trim();if(!t)return;save('events',[...load('events',[]),{id:uid(),day:key(sel),text:t,time:$('#et').value}]);V.cal()};
+window.addEvent=()=>{const t=$('#ev').value.trim();if(!t)return;const time=$('#et').value;
+ if($('#er').checked){if(!time){alert('برای یادآوری، ساعت را وارد کنید');return}const[h,m]=time.split(':'),d=new Date(sel);d.setHours(+h,+m,0,0);
+  if(d.getTime()<=Date.now()){alert('این زمان گذشته است');return}save('rem',[...load('rem',[]),{id:uid(),text:t,at:d.getTime()}])}
+ else save('events',[...load('events',[]),{id:uid(),day:key(sel),text:t,time}]);V.cal()};
 
 /* نرخ ارز: داده از مخزن iran-market روی گیت‌هاب */
 const SRC='https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/';
@@ -310,19 +317,6 @@ window.openNote=id=>{let nid=id||uid();const o=load('notes',[]).find(x=>x.id===n
  $('#pin').onclick=()=>{pin=!pin;store(false);$('#pin').textContent=pin?'برداشتن سنجاق':'سنجاق'};
  $('#rmn').onclick=()=>{if(!confirm('حذف شود؟'))return;save('notes',load('notes',[]).filter(x=>x.id!==nid));go('notes')};
  if(!o)t.focus()};
-
-/* سلامت */
-const day=()=>load('h_'+key(noon()),{water:0,sleep:'',taken:[]});
-const setDay=h=>save('h_'+key(noon()),h);
-V.health=()=>{const h=day(),m=load('meds',[]);
- page('سلامت',`<div class="box"><b>💧 آب امروز: ${fa(h.water)} لیوان</b><div class="row" style="margin-top:8px"><button onclick="water(1)">+ یک لیوان</button><button class="g" onclick="water(-1)">−</button></div></div>
- <div class="box"><b>😴 ساعت خواب دیشب</b><input id="sl" inputmode="decimal" value="${esc(h.sleep)}" onchange="sleep(this.value)" style="margin-top:8px"></div>
- <h2>داروها</h2>${m.map(x=>`<div class="box item"><label class="row"><input type="checkbox" style="width:22px;height:22px" ${h.taken.includes(x.id)?'checked':''} onchange="take('${x.id}',this.checked)"><span>${esc(x.name)} <span class="mut">${esc(x.time)}</span></span></label><button class="g" onclick="del('meds','${x.id}')">حذف</button></div>`).join('')}
- <div class="box stack"><input id="mn" placeholder="نام دارو"><input id="mt" type="time"><button onclick="addMed()">افزودن دارو</button></div>`)};
-window.water=n=>{const h=day();h.water=Math.max(0,h.water+n);setDay(h);V.health()};
-window.sleep=v=>{const h=day();h.sleep=v;setDay(h)};
-window.take=(id,on)=>{const h=day();h.taken=h.taken.filter(x=>x!==id);if(on)h.taken.push(id);setDay(h)};
-window.addMed=()=>{const name=$('#mn').value.trim();if(!name)return;save('meds',[...load('meds',[]),{id:uid(),name,time:$('#mt').value}]);V.health()};
 
 /* موزیک: فایل‌های گوشی در IndexedDB */
 const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('panel-music',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -401,11 +395,7 @@ window.addSongs=async files=>{const pl=$('#pl').value.trim()||'آهنگ‌های
 window.delSong=async id=>{if(!confirm('حذف شود؟'))return;await tx('readwrite',s=>s.delete(id));if(id===cur){player.pause();cur=null;fullOpen=false}V.music()};
 
 /* یادآور */
-V.remind=()=>{const r=load('rem',[]).sort((a,b)=>a.at-b.at);
- page('یادآورها',`<div class="box stack"><input id="rt" placeholder="چه کاری؟"><input id="rd" type="datetime-local"><button onclick="addRem()">افزودن</button><div class="mut">هشدار فقط وقتی مینی‌اپ باز است نمایش داده می‌شود.</div></div>
- ${r.map(x=>`<div class="box item"><div><b>${esc(x.text)}</b><div class="mut ${x.at<Date.now()?'down':''}">${jText(new Date(x.at))} — ${new Date(x.at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}</div></div><button class="g" onclick="del('rem','${x.id}')">حذف</button></div>`).join('')}`)};
-window.addRem=()=>{const text=$('#rt').value.trim(),at=new Date($('#rd').value).getTime();if(!text||!at){alert('متن و زمان را وارد کنید');return}save('rem',[...load('rem',[]),{id:uid(),text,at}]);V.remind()};
-function checkRem(){const r=load('rem',[]),due=r.filter(x=>!x.done&&x.at<=Date.now());if(!due.length)return;due.forEach(x=>x.done=true);save('rem',r);alert('🔔 '+due.map(x=>x.text).join('\n'))}
+function checkRem(){const r=load('rem',[]),due=r.filter(x=>!x.done&&x.at<=Date.now());if(!due.length)return;due.forEach(x=>x.done=true);save('rem',r);if(view==='cal'&&$('#sheet')?.hidden)V.cal();alert('🔔 '+due.map(x=>x.text).join('\n'))}
 setInterval(checkRem,15000);
 
 /* مالی و حسابداری */

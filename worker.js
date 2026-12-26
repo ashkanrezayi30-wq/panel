@@ -51,9 +51,57 @@ async function load(g, [src, ...urls]) {
   return [];
 }
 
-export default {
+/* اتاق بازی دو نفره: فقط پیام‌ها را به نفر دیگر می‌رساند */
+export class Room {
+  constructor(state) { this.state = state; }
   async fetch(request) {
-    const g = new URL(request.url).searchParams.get('g');
+    const role = new URL(request.url).searchParams.get('role') === 'host' ? 'host' : 'guest';
+    for (const old of this.state.getWebSockets(role)) try { old.close(4000, 'replaced'); } catch (e) {}
+    const [client, server] = Object.values(new WebSocketPair());
+    this.state.acceptWebSocket(server, [role]);
+    const others = this.state.getWebSockets(role === 'host' ? 'guest' : 'host');
+    for (const o of others) this.send(o, '{"t":"peer","on":true}');
+    if (others.length) this.send(server, '{"t":"peer","on":true}');
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  send(ws, msg) { try { ws.send(msg); } catch (e) {} }
+  other(ws) { return this.state.getWebSockets(this.state.getTags(ws)[0] === 'host' ? 'guest' : 'host'); }
+  webSocketMessage(ws, msg) {
+    if (msg === 'ping' || typeof msg !== 'string' || msg.length > 20000) return;
+    for (const o of this.other(ws)) this.send(o, msg);
+  }
+  webSocketClose(ws) {
+    try { ws.close(1000); } catch (e) {}
+    const mine = this.state.getWebSockets(this.state.getTags(ws)[0]).filter(x => x !== ws && x.readyState === 1);
+    if (!mine.length) for (const o of this.other(ws)) this.send(o, '{"t":"peer","on":false}');
+  }
+}
+
+/* واسطه فوتبال */
+async function football(u) {
+  const q = u.searchParams, lg = q.get('lg'), k = q.get('k') || '';
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' };
+  if (!/^(eng|esp|ita|ger|fra)\.1$/.test(lg) || !/^(scoreboard|summary|standings|statistics|news|teams\/\d+\/(schedule|roster))$/.test(k)) return new Response('{}', { status: 400, headers });
+  const p = new URLSearchParams();
+  for (const n of ['dates', 'limit', 'event', 'fixture']) if (q.has(n)) p.set(n, q.get(n));
+  const base = k === 'standings' ? 'https://site.api.espn.com/apis/v2/sports/soccer/' : 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+  const ttl = k === 'scoreboard' || k === 'summary' ? 20 : 300;
+  try {
+    const r = await fetch(`${base}${lg}/${k}?${p}`, { cf: { cacheTtl: ttl, cacheEverything: true }, signal: AbortSignal.timeout(9000) });
+    return new Response(r.body, { status: r.status, headers });
+  } catch (e) { return new Response('{}', { status: 502, headers }); }
+}
+
+export default {
+  async fetch(request, env) {
+    const room = new URL(request.url).pathname.match(/^\/room\/([A-Z0-9]{6})$/);
+    if (room) {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
+      return env.ROOMS.get(env.ROOMS.idFromName(room[1])).fetch(request);
+    }
+    const url = new URL(request.url);
+    if (url.pathname === '/fb') return football(url);
+    const g = url.searchParams.get('g');
     const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
     if (!Object.hasOwn(FEEDS, g)) return new Response('{"items":[]}', { headers });
     const items = (await Promise.all(FEEDS[g].map(f => load(g, f)))).flat().sort((a, b) => b.t - a.t);

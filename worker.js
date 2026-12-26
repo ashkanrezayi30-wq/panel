@@ -55,6 +55,7 @@ async function load(g, [src, ...urls]) {
 export class Room {
   constructor(state) { this.state = state; }
   async fetch(request) {
+    if (new URL(request.url).pathname.startsWith('/sync/')) return this.sync(request);
     const role = new URL(request.url).searchParams.get('role') === 'host' ? 'host' : 'guest';
     for (const old of this.state.getWebSockets(role)) try { old.close(4000, 'replaced'); } catch (e) {}
     const [client, server] = Object.values(new WebSocketPair());
@@ -63,6 +64,27 @@ export class Room {
     for (const o of others) this.send(o, '{"t":"peer","on":true}');
     if (others.length) this.send(server, '{"t":"peer","on":true}');
     return new Response(null, { status: 101, webSocket: client });
+  }
+  /* صندوق مشترک دو نفره: پیام‌ها و کارها */
+  async sync(request) {
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+    const raw = await request.text();
+    if (raw.length > 400000) return new Response('{}', { status: 413, headers });
+    let body;
+    try { body = JSON.parse(raw); } catch (e) { return new Response('{}', { status: 400, headers }); }
+    const out = {};
+    for (const [name, max] of [['msgs', 200], ['tasks', 300]]) {
+      const map = new Map((await this.state.storage.get(name) || []).map(x => [x.id, x]));
+      let changed = false;
+      for (const x of Array.isArray(body?.[name]) ? body[name] : []) {
+        if (!x || typeof x.id !== 'string' || x.id.length > 40 || JSON.stringify(x).length > 4000) continue;
+        const old = map.get(x.id);
+        if (!old || (x.u || 0) > (old.u || 0)) { map.set(x.id, x); changed = true; }
+      }
+      out[name] = [...map.values()].sort((a, b) => (a.at || 0) - (b.at || 0)).slice(-max);
+      if (changed) await this.state.storage.put(name, out[name]);
+    }
+    return new Response(JSON.stringify(out), { headers });
   }
   send(ws, msg) { try { ws.send(msg); } catch (e) {} }
   other(ws) { return this.state.getWebSockets(this.state.getTags(ws)[0] === 'host' ? 'guest' : 'host'); }
@@ -100,6 +122,11 @@ export default {
       return env.ROOMS.get(env.ROOMS.idFromName(room[1])).fetch(request);
     }
     const url = new URL(request.url);
+    const box = url.pathname.match(/^\/sync\/([A-Z0-9]{12})$/);
+    if (box) {
+      if (request.method !== 'POST') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST' } });
+      return env.ROOMS.get(env.ROOMS.idFromName('sync:' + box[1])).fetch(request);
+    }
     if (url.pathname === '/fb') return football(url);
     const g = url.searchParams.get('g');
     const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };

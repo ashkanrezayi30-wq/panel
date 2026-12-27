@@ -52,10 +52,41 @@ async function load(g, [src, ...urls]) {
 }
 
 /* اتاق بازی دو نفره: فقط پیام‌ها را به نفر دیگر می‌رساند */
+/* اعلان ربات */
+const JSONH = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+const reply = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: JSONH });
+const hmac = async (key, msg) => crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), new TextEncoder().encode(msg));
+/* تأیید امضای تلگرام؛ فقط صاحب حساب می‌تواند برای خودش پیام زمان‌بندی کند */
+async function tgUser(initData, token) {
+  const p = new URLSearchParams(initData), hash = p.get('hash');
+  p.delete('hash');
+  const check = [...p.entries()].map(([k, v]) => k + '=' + v).sort().join('\n');
+  const secret = await hmac(new TextEncoder().encode('WebAppData'), token);
+  const sig = [...new Uint8Array(await hmac(secret, check))].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (!hash || sig !== hash || Date.now() / 1000 - Number(p.get('auth_date')) > 86400 * 3) return null;
+  try { return JSON.parse(p.get('user')).id; } catch (e) { return null; }
+}
+const tgSend = async (token, chat_id, text) => {
+  const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id, text }) });
+  return { ok: r.ok, status: r.status, error: r.ok ? '' : (await r.json().catch(() => ({}))).description || 'HTTP ' + r.status };
+};
+async function notify(request, env) {
+  if (!env.BOT_TOKEN) return reply({ error: 'no-token' });
+  const raw = await request.text();
+  if (raw.length > 200000) return reply({ error: 'too-big' }, 413);
+  let body;
+  try { body = JSON.parse(raw); } catch (e) { return reply({ error: 'bad-json' }, 400); }
+  const user = await tgUser(String(body.initData || ''), env.BOT_TOKEN);
+  if (!user) return reply({ error: 'bad-init' });
+  const stub = env.ROOMS.get(env.ROOMS.idFromName('notify:' + user));
+  return stub.fetch(new Request('https://do/notify', { method: 'POST', body: JSON.stringify({ chat: user, items: body.items, test: !!body.test, off: !!body.off }) }));
+}
+
 export class Room {
-  constructor(state) { this.state = state; }
+  constructor(state, env) { this.env = env; this.state = state; }
   async fetch(request) {
     if (new URL(request.url).pathname.startsWith('/sync/')) return this.sync(request);
+    if (new URL(request.url).pathname === '/notify') return this.schedule(request);
     const role = new URL(request.url).searchParams.get('role') === 'host' ? 'host' : 'guest';
     for (const old of this.state.getWebSockets(role)) try { old.close(4000, 'replaced'); } catch (e) {}
     const [client, server] = Object.values(new WebSocketPair());
@@ -85,6 +116,35 @@ export class Room {
       if (changed) await this.state.storage.put(name, out[name]);
     }
     return new Response(JSON.stringify(out), { headers });
+  }
+  async schedule(request) {
+    const { chat, items, test, off } = await request.json(), store = this.state.storage;
+    if (off) { await store.delete('items'); await store.deleteAlarm(); return reply({ ok: true, count: 0 }); }
+    const sent = new Set(await store.get('sent') || []), now = Date.now();
+    const list = (Array.isArray(items) ? items : []).filter(x => x && typeof x.text === 'string' && x.text.length <= 600 && Number.isFinite(x.at) && x.at > now - 600000 && !sent.has(x.id + '@' + x.at))
+      .map(x => ({ id: String(x.id).slice(0, 60), at: x.at, text: x.text })).sort((a, b) => a.at - b.at).slice(0, 150);
+    await store.put('chat', chat);
+    await store.put('items', list);
+    if (list.length) await store.setAlarm(Math.max(now + 1000, list[0].at)); else await store.deleteAlarm();
+    if (test) {
+      const r = await tgSend(this.env.BOT_TOKEN, chat, '✅ اعلان‌های پنل من فعال شد.');
+      if (!r.ok) return reply({ error: r.error });
+    }
+    return reply({ ok: true, count: list.length });
+  }
+  async alarm() {
+    const store = this.state.storage, chat = await store.get('chat'), now = Date.now();
+    let list = await store.get('items') || [], sent = await store.get('sent') || [], retry = false;
+    for (const x of list.filter(x => x.at <= now).slice(0, 20)) {
+      const r = await tgSend(this.env.BOT_TOKEN, chat, x.text).catch(() => ({ ok: false, status: 0 }));
+      /* خطای موقت دوباره تلاش می‌شود؛ خطای دائمی (مثلاً ربات مسدود) کنار گذاشته می‌شود */
+      if (!r.ok && (r.status === 0 || r.status === 429 || r.status >= 500)) { retry = true; continue; }
+      sent.push(x.id + '@' + x.at);
+      list = list.filter(y => y !== x);
+    }
+    await store.put('items', list);
+    await store.put('sent', sent.slice(-300));
+    if (list.length) await store.setAlarm(retry ? now + 60000 : Math.max(now + 1000, list[0].at));
   }
   send(ws, msg) { try { ws.send(msg); } catch (e) {} }
   other(ws) { return this.state.getWebSockets(this.state.getTags(ws)[0] === 'host' ? 'guest' : 'host'); }
@@ -122,6 +182,10 @@ export default {
       return env.ROOMS.get(env.ROOMS.idFromName(room[1])).fetch(request);
     }
     const url = new URL(request.url);
+    if (url.pathname === '/notify') {
+      if (request.method !== 'POST') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST' } });
+      return notify(request, env);
+    }
     const box = url.pathname.match(/^\/sync\/([A-Z0-9]{12})$/);
     if (box) {
       if (request.method !== 'POST') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST' } });

@@ -1326,6 +1326,82 @@ function parseSubs(text){const sec=t=>t.replace(',','.').split(':').reduce((a,n)
  return text.replace(/\r/g,'').split(/\n{2,}/).map(b=>{const l=b.split('\n'),i=l.findIndex(x=>x.includes('-->'));if(i<0)return null;const[a,z]=l[i].split('-->').map(x=>x.trim().split(/\s+/)[0]);
   return{a:sec(a),z:sec(z),t:l.slice(i+1).join('\n').replace(/<[^>]*>|\{[^}]*\}/g,'')}}).filter(x=>x&&x.t&&x.z>x.a)}
 function decodeSubs(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1256').decode(buf)}}
+/* ===== زیرنویس داخل فایل (mkv و mp4) و فایل ass ===== */
+const assText=s=>s.replace(/\{[^}]*\}/g,'').replace(/\\[Nn]/g,'\n').replace(/\\h/g,' ').trim();
+function parseAss(text){const sec=t=>t.trim().split(':').reduce((a,n)=>a*60+parseFloat(n),0),out=[];
+ for(const line of text.split(/\r?\n/)){if(!line.startsWith('Dialogue:'))continue;const p=line.slice(9).split(','),t=assText(p.slice(9).join(','));if(t)out.push({a:sec(p[1]),z:sec(p[2]),t})}
+ return out.sort((x,y)=>x.a-y.a)}
+const anySubs=text=>/^Dialogue:/m.test(text)?parseAss(text):parseSubs(text);
+const isFa=l=>/^(fa|per|fas)/i.test(l||'');
+
+/* خواندن تکه‌تکه تا فایل بزرگ کامل در حافظه نیاید */
+function reader(file){let start=0,buf=new Uint8Array(0);
+ return async(pos,len)=>{if(pos<start||pos+len>start+buf.length){start=pos;buf=new Uint8Array(await file.slice(pos,pos+Math.max(len,4<<20)).arrayBuffer())}return buf.subarray(pos-start,pos-start+len)}}
+
+async function mkvSubs(file,alive,found){
+ const read=reader(file),dec=new TextDecoder(),tracks={};let pos=0,scale=1e6,cluster=0,entry=null,last=null,n=0;
+ const MASTER=new Set([0x18538067,0x1F43B675,0xA0,0x1654AE6B,0x1549A966,0x6D80,0x6240,0x5034]);
+ const num=b=>b.reduce((a,x)=>a*256+x,0);
+ const vint=(b,i,keep)=>{let len=1,m=128;while(len<=8&&!(b[i]&m)){m>>=1;len++}if(len>8)return null;let v=keep?b[i]:b[i]&(m-1),all=(b[i]&(m-1))===m-1;for(let k=1;k<len;k++){v=v*256+b[i+k];if(b[i+k]!==255)all=false}return{v,len,unknown:all}};
+ const commit=()=>{if(entry&&entry.type===17&&/^S_TEXT\//.test(entry.codec))tracks[entry.num]={...entry,cues:[]};entry=null};
+ const block=async(b)=>{const t=vint(b,0),tr=t&&tracks[t.v];if(!tr)return null;
+  const rel=((b[t.len]<<8|b[t.len+1])<<16)>>16;let data=b.slice(t.len+3);
+  if(tr.strip){const d=new Uint8Array(tr.strip.length+data.length);d.set(tr.strip);d.set(data,tr.strip.length);data=d}
+  if(tr.zlib)data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  let text=dec.decode(data);text=/ASS|SSA/.test(tr.codec)?assText(text.split(',').slice(8).join(',')):text.replace(/<[^>]*>/g,'').trim();
+  const a=(cluster+rel)*scale/1e9,c={a,z:a+4,t:text};if(text)tr.cues.push(c);return c};
+ while(pos<file.size){
+  if(++n%4000===0){if(!alive())return;found(tracks,pos/file.size);await new Promise(r=>setTimeout(r))}
+  const h=await read(pos,Math.min(16,file.size-pos));if(h.length<2)break;
+  const id=vint(h,0,true);if(!id)break;const size=vint(h,id.len);if(!size)break;const head=id.len+size.len,len=size.v;
+  if(id.v===0xAE){commit();entry={num:0,type:0,codec:'',lang:'',name:'',zlib:false,strip:null};pos+=head;continue}
+  if(id.v===0x1F43B675||id.v===0x1C53BB6B)commit();
+  if(MASTER.has(id.v)){pos+=head;continue}
+  if(size.unknown)break;
+  const at=pos+head;pos=at+len;
+  if(entry&&len<4096&&[0xD7,0x83,0x86,0x22B59C,0x536E,0x4254,0x4255].includes(id.v)){const d=(await read(at,len)).slice();
+   if(id.v===0xD7)entry.num=num(d);else if(id.v===0x83)entry.type=num(d);else if(id.v===0x86)entry.codec=dec.decode(d);else if(id.v===0x22B59C)entry.lang=dec.decode(d).replace(/\0/g,'');else if(id.v===0x536E)entry.name=dec.decode(d);
+   else if(id.v===0x4254){if(num(d)===0)entry.zlib=true}else entry.strip=d;
+   if(id.v===0x4255)entry.zlib=false}
+  else if(id.v===0x2AD7B1)scale=num(await read(at,len));
+  else if(id.v===0xE7)cluster=num(await read(at,len));
+  else if(id.v===0xA3||id.v===0xA1){const first=await read(at,Math.min(8,len)),t=vint(first,0);if(t&&tracks[t.v])last=await block(await read(at,len));else last=null}
+  else if(id.v===0x9B&&last)last.z=last.a+num(await read(at,len))*scale/1e9;
+ }
+ commit();if(alive())found(tracks,1)}
+
+async function mp4Subs(file,alive,found){
+ const u=async(p,l)=>new Uint8Array(await file.slice(p,p+l).arrayBuffer());
+ let pos=0,moov=null;
+ while(pos+8<=file.size){const h=await u(pos,16),d=new DataView(h.buffer);let size=d.getUint32(0),head=8;if(size===1){size=Number(d.getBigUint64(8));head=16}if(!size)size=file.size-pos;if(size<head)return;
+  if(String.fromCharCode(...h.subarray(4,8))==='moov'){if(size>6e7)return;moov=await u(pos+head,size-head);break}pos+=size}
+ if(!moov)return;
+ const dv=new DataView(moov.buffer),g=o=>dv.getUint32(o),str=(o,l)=>String.fromCharCode(...moov.subarray(o,o+l));
+ const boxes=(a,z)=>{const out=[];while(a+8<=z){const s=g(a);if(s<8)break;out.push({type:str(a+4,4),a:a+8,z:Math.min(z,a+s)});a+=s}return out};
+ const child=(b,...path)=>path.reduce((x,t)=>x&&boxes(x.a,x.z).find(c=>c.type===t),b);
+ const tracks={};let n=0;
+ for(const trak of boxes(0,moov.length).filter(b=>b.type==='trak')){
+  const mdia=child(trak,'mdia'),hd=child(mdia,'hdlr'),stbl=child(mdia,'minf','stbl');if(!hd||!stbl||!['sbtl','text','subt'].includes(str(hd.a+8,4)))continue;
+  const sd=child(stbl,'stsd');if(!sd||str(sd.a+12,4)!=='tx3g')continue;
+  const md=child(mdia,'mdhd'),v1=moov[md.a]===1,scale=g(md.a+(v1?20:12)),lc=dv.getUint16(md.a+(v1?32:20)),lang=String.fromCharCode(...[10,5,0].map(s=>((lc>>s)&31)+96));
+  const sz=child(stbl,'stsz'),co=child(stbl,'stco')||child(stbl,'co64'),sc=child(stbl,'stsc'),tt=child(stbl,'stts');if(!sz||!co||!sc||!tt)continue;
+  const count=g(sz.a+8),fixed=g(sz.a+4),sizes=Array.from({length:count},(_,i)=>fixed||g(sz.a+12+i*4));
+  const chunks=Array.from({length:g(co.a+4)},(_,i)=>co.type==='co64'?Number(dv.getBigUint64(co.a+8+i*8)):g(co.a+8+i*4));
+  const runs=Array.from({length:g(sc.a+4)},(_,i)=>({first:g(sc.a+8+i*12),per:g(sc.a+12+i*12)}));
+  const offs=[];chunks.forEach((off,i)=>{let per=0;for(const r of runs)if(r.first<=i+1)per=r.per;for(let k=0;k<per&&offs.length<count;k++){offs.push(off);off+=sizes[offs.length-1]}});
+  const times=[];let t=0;for(let i=0;i<g(tt.a+4);i++){const c=g(tt.a+8+i*8),d=g(tt.a+12+i*8);for(let k=0;k<c&&times.length<count;k++){times.push([t,d]);t+=d}}
+  const tr=tracks[++n]={num:n,lang,name:'',cues:[]};
+  for(let i=0;i<offs.length;i++){if(sizes[i]<3||!times[i])continue;const s=await u(offs[i],sizes[i]),len=s[0]<<8|s[1],text=new TextDecoder().decode(s.subarray(2,2+len)).trim();
+   if(text)tr.cues.push({a:times[i][0]/scale,z:(times[i][0]+times[i][1])/scale,t:text});
+   if(i%100===0){if(!alive())return;found(tracks,i/offs.length)}}
+ }
+ if(alive())found(tracks,1)}
+
+async function innerSubs(file,alive,found){
+ const h=new Uint8Array(await file.slice(0,12).arrayBuffer());
+ if(h[0]===0x1A&&h[1]===0x45&&h[2]===0xDF&&h[3]===0xA3)await mkvSubs(file,alive,found);
+ else if(String.fromCharCode(...h.subarray(4,8))==='ftyp')await mp4Subs(file,alive,found)}
+
 function vpOpen(file){vpClose();try{player.pause()}catch(e){}
  const el=document.createElement('div');el.id='vp';el.dir='ltr';
  el.innerHTML=`<div class="vmain"><div class="vstage"><video playsinline preload="metadata"></video><div class="vdim"></div><div class="vsub" dir="rtl"></div><div class="vtip" dir="rtl" hidden></div>
@@ -1337,7 +1413,7 @@ function vpOpen(file){vpClose();try{player.pause()}catch(e){}
  <aside class="vchat" dir="rtl" hidden><div class="vstat"></div><div class="vmsgs"></div><div class="vemo">${['❤️','😂','😍','😮','😢','👏'].map(x=>`<button data-e="${x}">${x}</button>`).join('')}</div><form class="vform"><input maxlength="300" dir="auto" placeholder="پیام…"><button>➤</button></form></aside></div>`;
  document.body.appendChild(el);
  const q=s=>el.querySelector(s),v=q('video'),url=URL.createObjectURL(file),id=file.name+'|'+file.size,pos=load('vpos',{});
- vp={el,v,url,id,name:file.name,subs:[],delay:0,size:18,bright:1,locked:false,rot:false,fit:0,ab:[],sleep:0,ws:null,role:null,peer:false,ping:0};
+ vp={el,v,url,id,name:file.name,subs:[],tracks:{},scan:'در حال گشتن داخل فیلم…',picked:false,delay:0,size:18,bright:1,locked:false,rot:false,fit:0,ab:[],sleep:0,ws:null,role:null,peer:false,ping:0};
  const S=vp;v.src=url;q('.vname').textContent=file.name;
  let hideT=0,tipT=0,toastT=0;
  const ui=on=>{q('.vui').classList.toggle('off',!on);clearTimeout(hideT);if(on)hideT=setTimeout(()=>{if(vp===S&&!v.paused&&q('.vmenu').hidden)ui(false)},3500)};
@@ -1363,14 +1439,20 @@ function vpOpen(file){vpClose();try{player.pause()}catch(e){}
 
  /* منوی تنظیمات و زیرنویس */
  const menu=()=>{const m=q('.vmenu');if(!m.hidden){m.hidden=true;return}
-  m.innerHTML=`<button data-m="file">📄 انتخاب فایل زیرنویس (srt / vtt)</button><div class="vr"><span>هماهنگی زیرنویس</span><button data-m="d-">−۰٫۵</button><b class="vdl">${fa(S.delay)}</b><button data-m="d+">+۰٫۵</button></div><div class="vr"><span>اندازه زیرنویس</span><button data-m="s-">A−</button><button data-m="s+">A+</button></div><button data-m="off">حذف زیرنویس</button><div class="vr"><span>تایمر خواب</span>${[0,15,30,60].map(n=>`<button data-m="z${n}">${n?fa(n)+'′':'خاموش'}</button>`).join('')}</div><button data-m="other">🎞 فیلم دیگر</button>`;m.hidden=false;ui(true)};
+  m.innerHTML=`<button data-m="file">📄 انتخاب فایل زیرنویس (srt / vtt / ass)</button>${Object.values(S.tracks).filter(t=>t.cues.length).map((t,i)=>`<button data-m="t${t.num}">${S.subs===t.cues?'✓ ':''}🎞 زیرنویس داخل فیلم ${fa(i+1)} ${esc(t.name||t.lang)}</button>`).join('')}<div class="vr"><span>${esc(S.scan)}</span></div><div class="vr"><span>هماهنگی زیرنویس</span><button data-m="d-">−۰٫۵</button><b class="vdl">${fa(S.delay)}</b><button data-m="d+">+۰٫۵</button></div><div class="vr"><span>اندازه زیرنویس</span><button data-m="s-">A−</button><button data-m="s+">A+</button></div><button data-m="off">حذف زیرنویس</button><div class="vr"><span>تایمر خواب</span>${[0,15,30,60].map(n=>`<button data-m="z${n}">${n?fa(n)+'′':'خاموش'}</button>`).join('')}</div><button data-m="other">🎞 فیلم دیگر</button>`;m.hidden=false;ui(true)};
  q('.vmenu').onclick=e=>{const k=e.target.dataset.m;if(!k)return;const sub=q('.vsub');
-  if(k==='file')vinput('.srt,.vtt',async f=>{S.subs=parseSubs(decodeSubs(await f.arrayBuffer()));q('.vmenu').hidden=true;tip(S.subs.length?'زیرنویس اضافه شد':'زیرنویس خوانده نشد',1500)});
+  if(k==='file')vinput('',async f=>{const l=f.size<5e6?anySubs(decodeSubs(await f.arrayBuffer())):[];q('.vmenu').hidden=true;if(l.length){S.subs=l;S.picked=true;tip(`زیرنویس اضافه شد (${fa(l.length)} خط)`,1800)}else tip('این فایل زیرنویس نیست. فایل srt، vtt یا ass را انتخاب کن.',3500)});
+  else if(k[0]==='t'){const t=S.tracks[k.slice(1)];if(t){S.subs=t.cues;S.picked=true;q('.vmenu').hidden=true}}
   else if(k==='d-'||k==='d+'){S.delay+=k==='d+'?.5:-.5;q('.vdl').textContent=fa(S.delay)}
   else if(k==='s-'||k==='s+'){S.size=Math.max(12,Math.min(40,S.size+(k==='s+'?2:-2)));sub.style.fontSize=S.size+'px'}
-  else if(k==='off'){S.subs=[];sub.textContent='';q('.vmenu').hidden=true}
+  else if(k==='off'){S.subs=[];S.picked=true;sub.textContent='';q('.vmenu').hidden=true}
   else if(k==='other'){q('.vmenu').hidden=true;vpPick()}
   else if(k[0]==='z'){clearTimeout(S.sleep);const n=+k.slice(1);if(n)S.sleep=setTimeout(()=>{v.pause();share('pause')},n*60000);q('.vmenu').hidden=true;tip(n?`خاموشی تا ${fa(n)} دقیقه دیگر`:'تایمر خاموش شد',1200)}};
+
+ /* زیرنویس داخل خود فایل؛ فارسی در اولویت است */
+ innerSubs(file,()=>vp===S,(tracks,done)=>{S.tracks=tracks;const l=Object.values(tracks).filter(t=>t.cues.length),best=l.find(t=>isFa(t.lang))||(done===1?l[0]:null);
+  S.scan=done<1?`در حال خواندن زیرنویس… ${fa(Math.floor(done*100))}٪`:l.length?'':'داخل این فیلم زیرنویس متنی پیدا نشد.';
+  if(best&&!S.picked&&S.subs!==best.cues){S.subs=best.cues;S.toast('زیرنویس داخل فیلم پیدا شد')}}).then(()=>{if(S.scan.startsWith('در حال گشتن'))S.scan='داخل این فیلم زیرنویس متنی پیدا نشد.'}).catch(()=>{S.scan='زیرنویس داخل فیلم خوانده نشد.'});
 
  /* دکمه‌ها */
  const fits=[['contain','قاب'],['cover','پر'],['fill','کشیده']];

@@ -70,6 +70,93 @@ const tgSend = async (token, chat_id, text) => {
   const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id, text }) });
   return { ok: r.ok, status: r.status, error: r.ok ? '' : (await r.json().catch(() => ({}))).description || 'HTTP ' + r.status };
 };
+const TZ = 'Asia/Tehran', TEH = 12600000; /* ایران ساعت تابستانی ندارد */
+const fnum = n => Number(n).toLocaleString('fa-IR');
+const tTime = t => new Date(t).toLocaleTimeString('fa-IR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+const tDate = t => {
+  const f = o => new Date(t).toLocaleDateString('fa-IR-u-ca-persian', { timeZone: TZ, ...o });
+  return `${f({ weekday: 'long' })} ${f({ day: 'numeric' })} ${f({ month: 'long' })} ${f({ year: 'numeric' }).replace(/[^۰-۹]/g, '')}`;
+};
+const tDay = t => Math.floor((t + TEH) / 86400000);
+const nextHour = (hour, now) => { let t = tDay(now) * 86400000 + hour * 3600000 - TEH; return t > now ? t : t + 86400000; };
+const tg = (token, method, body) => fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const hookKey = async token => hex(await hmac(new TextEncoder().encode(token), 'webhook'));
+function cleanPrefs(p) {
+  const b = p?.brief, t = p?.team;
+  return {
+    tasks: (Array.isArray(p?.tasks) ? p.tasks : []).filter(x => typeof x === 'string').slice(0, 10).map(x => x.slice(0, 100)),
+    brief: b?.on ? { hour: Math.min(23, Math.max(0, Math.trunc(Number(b.hour)) || 0)) } : null,
+    team: t && /^(eng|esp|ita|ger|fra)\.1$/.test(t.lg) && /^\d{1,7}$/.test(t.id) ? { lg: t.lg, id: String(t.id), name: String(t.name || '').slice(0, 60) } : null
+  };
+}
+
+/* بازی‌های تیم محبوب: لیگ داخلی و لیگ قهرمانان */
+async function matches(team, now) {
+  const d = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
+  const lists = await Promise.all([team.lg, 'uefa.champions'].map(async lg => {
+    const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/scoreboard?dates=${d(now - 86400000)}-${d(now + 8 * 86400000)}&limit=300`, { signal: AbortSignal.timeout(9000) });
+    if (!r.ok) throw new Error('espn ' + r.status);
+    return (await r.json()).events || [];
+  }).map(p => p.catch(() => null)));
+  if (lists.every(l => l === null)) return null;
+  return lists.flatMap(l => l || []).map(e => {
+    const c = e.competitions?.[0]?.competitors || [], side = h => c.find(x => x.homeAway === h) || {};
+    if (!c.some(x => String(x.team?.id) === team.id)) return null;
+    const h = side('home'), a = side('away');
+    return { id: String(e.id), at: Date.parse(e.date), state: e.status?.type?.state, done: !!e.status?.type?.completed,
+      home: h.team?.displayName || '?', away: a.team?.displayName || '?', hs: h.score, as: a.score };
+  }).filter(Boolean).sort((a, b) => a.at - b.at);
+}
+
+async function weather() {
+  const cities = [['مشهد', 36.30, 59.61], ['کرج', 35.84, 50.94]];
+  const sky = c => c <= 1 ? '☀️ صاف' : c <= 3 ? '⛅️ نیمه‌ابری' : c <= 48 ? '🌫 مه' : c <= 67 || (c >= 80 && c <= 82) ? '🌧 بارانی' : c <= 86 ? '❄️ برفی' : '⛈ رگبار';
+  const out = await Promise.all(cities.map(async ([name, lat, lon]) => {
+    try {
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTehran&forecast_days=1`, { signal: AbortSignal.timeout(8000) });
+      const d = (await r.json()).daily;
+      return `${name}: ${sky(d.weather_code[0])}، ${fnum(Math.round(d.temperature_2m_min[0]))} تا ${fnum(Math.round(d.temperature_2m_max[0]))} درجه`;
+    } catch (e) { return ''; }
+  }));
+  return out.filter(Boolean);
+}
+
+async function briefText(prefs, items, now) {
+  const [w, m] = await Promise.all([weather(), prefs.team ? matches(prefs.team, now) : null]);
+  const today = tDay(now), real = items.filter(x => !x.id.endsWith(':pre'));
+  const short = t => t.length > 120 ? t.slice(0, 120) + '…' : t;
+  const todo = real.filter(x => tDay(x.at) === today).map(x => `• ${tTime(x.at)} — ${short(x.text)}`);
+  const soon = real.filter(x => tDay(x.at) > today && tDay(x.at) <= today + 3).slice(0, 6).map(x => `• ${new Date(x.at).toLocaleDateString('fa-IR-u-ca-persian', { timeZone: TZ, weekday: 'long' })} — ${short(x.text)}`);
+  const game = (m || []).filter(x => tDay(x.at) === today).map(x => `• ${tTime(x.at)} — ${x.home} 🆚 ${x.away}`);
+  const part = (title, list) => list.length ? `\n\n${title}\n${list.join('\n')}` : '';
+  return `☀️ صبح بخیر!\n📅 ${tDate(now)}` + part('🌤 هوا', w) + (todo.length ? part('📌 امروز', todo) : '\n\n📌 امروز یادآوری ثبت نشده.') + part('✅ کارها', (prefs.tasks || []).map(t => '• ' + t)) + part('⏳ روزهای بعد', soon) + part('⚽️ بازی امروز', game);
+}
+
+/* دستیار هوشمند */
+const AI_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
+async function askAI(env, messages) {
+  for (const model of AI_MODELS) {
+    try {
+      const r = await env.AI.run(model, { messages, max_tokens: 900, chat_template_kwargs: { enable_thinking: false } });
+      const text = (r?.response || r?.choices?.[0]?.message?.content || '').trim();
+      if (text) return { text };
+    } catch (e) {
+      if (/neuron|allocation|4006/i.test(String(e?.message))) return { error: 'سهم رایگان امروز هوش مصنوعی تمام شده. از ساعت ۳:۳۰ بامداد دوباره جواب می‌دهم.' };
+    }
+  }
+  return { error: 'الان نتوانستم جواب بدهم. کمی بعد دوباره بپرسید.' };
+}
+async function webhook(request, env) {
+  if (!env.BOT_TOKEN || request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== await hookKey(env.BOT_TOKEN)) return new Response('no', { status: 403 });
+  const up = await request.json().catch(() => null), m = up?.message;
+  if (m?.chat?.type === 'private' && m.from?.id === m.chat.id) {
+    const stub = env.ROOMS.get(env.ROOMS.idFromName('notify:' + m.chat.id));
+    await stub.fetch(new Request('https://do/chat', { method: 'POST', body: JSON.stringify({ chat: m.chat.id, update: up.update_id, text: String(m.text || '') }) })).catch(() => {});
+  }
+  return new Response('ok');
+}
+
 async function notify(request, env) {
   if (!env.BOT_TOKEN) return reply({ error: 'no-token' });
   const raw = await request.text();
@@ -79,7 +166,7 @@ async function notify(request, env) {
   const user = await tgUser(String(body.initData || ''), env.BOT_TOKEN);
   if (!user) return reply({ error: 'bad-init' });
   const stub = env.ROOMS.get(env.ROOMS.idFromName('notify:' + user));
-  return stub.fetch(new Request('https://do/notify', { method: 'POST', body: JSON.stringify({ chat: user, items: body.items, test: !!body.test, off: !!body.off }) }));
+  return stub.fetch(new Request('https://do/notify', { method: 'POST', body: JSON.stringify({ chat: user, items: body.items, prefs: body.prefs, hook: new URL(request.url).origin + '/tg', test: !!body.test, off: !!body.off }) }));
 }
 
 export class Room {
@@ -87,6 +174,7 @@ export class Room {
   async fetch(request) {
     if (new URL(request.url).pathname.startsWith('/sync/')) return this.sync(request);
     if (new URL(request.url).pathname === '/notify') return this.schedule(request);
+    if (new URL(request.url).pathname === '/chat') return this.chat(request);
     const role = new URL(request.url).searchParams.get('role') === 'host' ? 'host' : 'guest';
     for (const old of this.state.getWebSockets(role)) try { old.close(4000, 'replaced'); } catch (e) {}
     const [client, server] = Object.values(new WebSocketPair());
@@ -118,23 +206,59 @@ export class Room {
     return new Response(JSON.stringify(out), { headers });
   }
   async schedule(request) {
-    const { chat, items, test, off } = await request.json(), store = this.state.storage;
-    if (off) { await store.delete('items'); await store.deleteAlarm(); return reply({ ok: true, count: 0 }); }
+    const { chat, items, prefs, hook, test, off } = await request.json(), store = this.state.storage;
+    if (off) {
+      for (const k of ['chat', 'items', 'prefs', 'briefAt', 'fbAt', 'fbSent', 'fbTeam', 'history']) await store.delete(k);
+      await store.deleteAlarm();
+      return reply({ ok: true, count: 0 });
+    }
     const sent = new Set(await store.get('sent') || []), now = Date.now();
     const list = (Array.isArray(items) ? items : []).filter(x => x && typeof x.text === 'string' && x.text.length <= 600 && Number.isFinite(x.at) && x.at > now - 600000 && !sent.has(x.id + '@' + x.at))
       .map(x => ({ id: String(x.id).slice(0, 60), at: x.at, text: x.text })).sort((a, b) => a.at - b.at).slice(0, 150);
     await store.put('chat', chat);
     await store.put('items', list);
-    if (list.length) await store.setAlarm(Math.max(now + 1000, list[0].at)); else await store.deleteAlarm();
+    if (prefs) await this.setPrefs(cleanPrefs(prefs), now);
+    /* اتصال پیام‌های ربات به دستیار */
+    const key = await hookKey(this.env.BOT_TOKEN);
+    if (test || await store.get('hooked') !== hook) {
+      const h = await tg(this.env.BOT_TOKEN, 'setWebhook', { url: hook, secret_token: key, allowed_updates: ['message'] }).catch(() => null);
+      if (h?.ok) await store.put('hooked', hook);
+    }
+    await this.arm(now);
     if (test) {
       const r = await tgSend(this.env.BOT_TOKEN, chat, '✅ اعلان‌های پنل من فعال شد.');
       if (!r.ok) return reply({ error: r.error });
     }
     return reply({ ok: true, count: list.length });
   }
+  async setPrefs(p, now) {
+    const store = this.state.storage, old = await store.get('prefs') || {};
+    await store.put('prefs', p);
+    if (!p.brief) await store.delete('briefAt');
+    else if (old.brief?.hour !== p.brief.hour || !await store.get('briefAt')) await store.put('briefAt', nextHour(p.brief.hour, now));
+    if (!p.team) { await store.delete('fbAt'); await store.delete('fbTeam'); }
+    else if (await store.get('fbTeam') !== p.team.lg + p.team.id) { await store.put('fbTeam', p.team.lg + p.team.id); await store.delete('fbSent'); await store.put('fbAt', now + 2000); }
+    else if (!await store.get('fbAt')) await store.put('fbAt', now + 2000);
+  }
+  /* نزدیک‌ترین کار بعدی */
+  async arm(now, retry) {
+    const store = this.state.storage, list = await store.get('items') || [];
+    const times = [list[0] && (retry ? now + 60000 : list[0].at), await store.get('briefAt'), await store.get('fbAt')].filter(Number.isFinite);
+    if (times.length) await store.setAlarm(Math.max(now + 1000, Math.min(...times))); else await store.deleteAlarm();
+  }
   async alarm() {
     const store = this.state.storage, chat = await store.get('chat'), now = Date.now();
+    if (!chat) return;
     let list = await store.get('items') || [], sent = await store.get('sent') || [], retry = false;
+    const prefs = await store.get('prefs') || {};
+    const briefAt = await store.get('briefAt');
+    if (prefs.brief && briefAt && briefAt <= now) {
+      /* پیش از حذف یادآورهای رسیده تا در صبح‌نامه هم بیایند */
+      await store.put('briefAt', nextHour(prefs.brief.hour, now));
+      if (now - briefAt < 6 * 3600000) {
+        try { await tgSend(this.env.BOT_TOKEN, chat, (await briefText(prefs, list, now)).slice(0, 4000)); } catch (e) {}
+      }
+    }
     for (const x of list.filter(x => x.at <= now).slice(0, 20)) {
       const r = await tgSend(this.env.BOT_TOKEN, chat, x.text).catch(() => ({ ok: false, status: 0 }));
       /* خطای موقت دوباره تلاش می‌شود؛ خطای دائمی (مثلاً ربات مسدود) کنار گذاشته می‌شود */
@@ -144,7 +268,54 @@ export class Room {
     }
     await store.put('items', list);
     await store.put('sent', sent.slice(-300));
-    if (list.length) await store.setAlarm(retry ? now + 60000 : Math.max(now + 1000, list[0].at));
+    const fbAt = await store.get('fbAt');
+    if (prefs.team && fbAt && fbAt <= now) await store.put('fbAt', await this.football(prefs.team, chat, now).catch(() => now + 900000));
+    await this.arm(now, retry);
+  }
+  async football(team, chat, now) {
+    const store = this.state.storage, games = await matches(team, now);
+    if (!games) return now + 900000;
+    const saved = await store.get('fbSent'), sent = new Set(saved || []);
+    let next = now + 6 * 3600000;
+    const say = async (key, text) => { const r = await tgSend(this.env.BOT_TOKEN, chat, text); if (r.ok) sent.add(key); else next = Math.min(next, now + 300000); };
+    for (const g of games) {
+      const left = g.at - now;
+      if (g.done) {
+        /* نتیجه بازی‌های قدیمی‌تر از انتخاب تیم فرستاده نمی‌شود */
+        if (!sent.has('end' + g.id)) {
+          if (!saved || left < -12 * 3600000) sent.add('end' + g.id);
+          else await say('end' + g.id, `🏁 پایان بازی\n${g.home} ${fnum(g.hs)} - ${fnum(g.as)} ${g.away}`);
+        }
+      } else if (g.state === 'pre' && left > 0) {
+        if (left <= 3600000 && !sent.has('pre' + g.id)) await say('pre' + g.id, `⚽️ ${fnum(Math.max(1, Math.round(left / 60000)))} دقیقه تا شروع بازی\n${g.home} 🆚 ${g.away}\nساعت ${tTime(g.at)}`);
+        if (left > 3600000) next = Math.min(next, g.at - 3600000);
+        else next = Math.min(next, g.at + 105 * 60000);
+      } else if (left > -5 * 3600000 && left <= 0) next = Math.min(next, Math.max(now + 300000, g.at + 105 * 60000));
+    }
+    await store.put('fbSent', [...sent].slice(-60));
+    return next;
+  }
+  async chat(request) {
+    const { chat, update, text } = await request.json(), store = this.state.storage, token = this.env.BOT_TOKEN, now = Date.now();
+    const say = t => tgSend(token, chat, t.slice(0, 4000));
+    if ((await store.get('updates') || []).includes(update)) return reply({ ok: true });
+    await store.put('updates', [...(await store.get('updates') || []), update].slice(-30));
+    if (!await store.get('chat')) { await say('برای گفتگو با من، اول برنامه را از دکمه منو باز کنید و در تنظیمات «اعلان در تلگرام» را فعال کنید.'); return reply({ ok: true }); }
+    if (!text.trim()) { await say('فعلاً فقط پیام متنی را می‌فهمم.'); return reply({ ok: true }); }
+    if (/^\/(start|reset)\b/.test(text)) { await store.delete('history'); await say('سلام! من دستیار «پنل من» هستم. هر سؤالی داری بنویس.\nبرای شروع گفتگوی تازه: /reset'); return reply({ ok: true }); }
+    if (!this.env.AI) { await say('هوش مصنوعی هنوز روی سرور فعال نشده است.'); return reply({ ok: true }); }
+    const day = tDay(now), use = await store.get('use') || {};
+    const count = use.day === day ? use.n : 0;
+    if (count >= 50) { await say('سقف ۵۰ پیام امروز پر شده. فردا دوباره در خدمتم.'); return reply({ ok: true }); }
+    await store.put('use', { day, n: count + 1 });
+    await tg(token, 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
+    const history = await store.get('history') || [], q = { role: 'user', content: text.slice(0, 2000) };
+    const todo = (await store.get('items') || []).filter(x => !x.id.endsWith(':pre')).slice(0, 8).map(x => `- ${tDate(x.at)} ${tTime(x.at)}: ${x.text.slice(0, 120)}`).join('\n');
+    const system = `تو دستیار شخصی مهربان و دقیق برنامه «پنل من» هستی. به زبان کاربر (معمولاً فارسی روان) کوتاه و مفید جواب بده و از نشانه‌گذاری مارک‌داون استفاده نکن. اگر چیزی را نمی‌دانی یا به اطلاعات لحظه‌ای نیاز دارد، صادقانه بگو؛ به اینترنت دسترسی نداری. نمی‌توانی چیزی را در برنامه ثبت یا تغییر بدهی.\nاکنون: ${tDate(now)} ساعت ${tTime(now)} به وقت تهران.` + (todo ? `\nیادآورهای پیشِ روی کاربر:\n${todo}` : '');
+    const r = await askAI(this.env, [{ role: 'system', content: system }, ...history, q]);
+    if (r.text) await store.put('history', [...history, q, { role: 'assistant', content: r.text.slice(0, 2000) }].slice(-8));
+    await say(r.text || r.error);
+    return reply({ ok: true });
   }
   send(ws, msg) { try { ws.send(msg); } catch (e) {} }
   other(ws) { return this.state.getWebSockets(this.state.getTags(ws)[0] === 'host' ? 'guest' : 'host'); }
@@ -191,6 +362,7 @@ export default {
       if (request.method !== 'POST') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST' } });
       return env.ROOMS.get(env.ROOMS.idFromName('sync:' + box[1])).fetch(request);
     }
+    if (url.pathname === '/tg' && request.method === 'POST') return webhook(request, env);
     if (url.pathname === '/fb') return football(url);
     const g = url.searchParams.get('g');
     const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };

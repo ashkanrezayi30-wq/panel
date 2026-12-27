@@ -263,7 +263,7 @@ const OCC={'2-25':'بزرگداشت فردوسی','7-20':'بزرگداشت حا�
 
 /* تلگرام */
 let tg=null,view='home';
-function initTg(){const w=window.Telegram&&Telegram.WebApp;if(!w||!w.initData)return;tg=w;tg.ready();tg.expand();
+function initTg(){const w=window.Telegram&&Telegram.WebApp;if(tg||!w||!w.initData)return;tg=w;tg.ready();tg.expand();
  try{tg.setHeaderColor('#0f1726');tg.setBackgroundColor('#0f1726')}catch(e){}
  tg.BackButton.onClick(()=>go('home'));go(view)}
 function go(v){if(v!=='fun')leaveRoom();view=v;document.body.className='v-'+v;clearInterval(window.rt);if(tg)v==='home'?tg.BackButton.hide():tg.BackButton.show();V[v]();scrollTo(0,0)}
@@ -966,8 +966,23 @@ V.fun=()=>{leaveRoom();bSel=bPromo=null;hintOn=null;emoOpen=false;emoNow=null;do
  <div class="box stack"><b>🔗 پیوستن به بازی همسرم</b><input id="code" dir="ltr" maxlength="6" placeholder="کد ۶ حرفی" autocapitalize="characters"><button class="full" onclick="joinRoom()">پیوستن</button></div>`};
 
 /* تنظیمات و پشتیبان */
+const LEAGUES=[['esp.1','لالیگا'],['eng.1','لیگ برتر انگلیس'],['ita.1','سری آ'],['ger.1','بوندسلیگا'],['fra.1','لیگ ۱ فرانسه']];
+function botCards(){const b=load('brief',{on:true,hour:8}),t=load('fbteam',null),off=load('notify',false)?'':'<div class="mut">برای دریافت، اول «اعلان در تلگرام» را فعال کنید.</div>';
+ setTimeout(()=>{if(t)loadTeams(t.lg)},0);
+ return`<div class="box stack"><b>☀️ صبح‌نامه</b><div class="mut">هر صبح: تاریخ، هوای مشهد و کرج، یادآورها، کارها و بازی تیم محبوب.</div>${off}<label class="row"><input type="checkbox" id="bon" ${b.on?'checked':''} onchange="saveBrief()" style="width:22px;height:22px"><span>روشن</span></label><select id="bh" onchange="saveBrief()">${[5,6,7,8,9,10,11].map(h=>`<option value="${h}" ${h===b.hour?'selected':''}>ساعت ${fa(h)} صبح</option>`).join('')}</select></div>
+ <div class="box stack"><b>⚽ زنگ فوتبال</b><div class="mut">یک ساعت قبل از بازی و بعد از پایان، ربات خبر می‌دهد (لیگ و لیگ قهرمانان).</div>${off}<select id="flg" onchange="loadTeams(this.value)"><option value="">خاموش — لیگ را انتخاب کنید</option>${LEAGUES.map(l=>`<option value="${l[0]}" ${t?.lg===l[0]?'selected':''}>${l[1]}</option>`).join('')}</select><select id="ftm" onchange="saveTeam()">${t?`<option value="${esc(t.id)}">${esc(t.name)}</option>`:'<option value="">تیم</option>'}</select><div id="fst" class="mut">${t?'تیم محبوب: '+esc(t.name):''}</div></div>`}
+window.saveBrief=()=>save('brief',{on:$('#bon').checked,hour:+$('#bh').value});
+window.loadTeams=async lg=>{const el=$('#ftm'),st=$('#fst');if(!el)return;if(!lg){save('fbteam',null);el.innerHTML='<option value="">تیم</option>';st.textContent='';return}
+ const old=load('fbteam',null);if(old?.lg!==lg)st.textContent='در حال دریافت تیم‌ها…';
+ try{const j=await(await fetch(`${NEWS_API}fb?lg=${lg}&k=standings`)).json();
+  const teams=(j.children||[]).flatMap(c=>c.standings?.entries||[]).map(e=>e.team).filter(Boolean).sort((a,b)=>a.displayName.localeCompare(b.displayName));
+  if(!teams.length)throw 0;if($('#flg')?.value!==lg)return;
+  el.innerHTML='<option value="">تیم را انتخاب کنید</option>'+teams.map(x=>`<option value="${esc(x.id)}" ${old?.id===String(x.id)?'selected':''}>${esc(x.displayName)}</option>`).join('');
+  if(old?.lg!==lg)st.textContent=''}catch(e){st.textContent='فهرست تیم‌ها دریافت نشد. VPN را بررسی کنید و دوباره لیگ را انتخاب کنید.'}};
+window.saveTeam=()=>{const el=$('#ftm');if(!el.value)return;const name=el.options[el.selectedIndex].text;save('fbteam',{lg:$('#flg').value,id:el.value,name});$('#fst').textContent='تیم محبوب: '+name};
 V.settings=()=>page('تنظیمات',`<div class="box stack"><input id="nm" placeholder="اسم شما" value="${esc(load('name',''))}"><button onclick="save('name',$('#nm').value.trim());go('home')">ذخیره اسم</button></div>
  <div class="box stack"><b>🔔 اعلان در تلگرام</b><div class="mut">یادآورها، قسط، چک، بدهی و پریود حتی وقتی برنامه بسته است با پیام ربات خبر داده می‌شوند. متن آن‌ها روی Cloudflare خودتان ذخیره می‌شود.</div><button onclick="enableNotify()">${load('notify',false)?'ارسال پیام آزمایشی':'فعال‌سازی'}</button>${load('notify',false)?'<button class="g" onclick="disableNotify()">خاموش کردن</button>':''}<div id="nst" class="mut">${esc(load('nstat',''))}</div></div>
+ ${botCards()}
  <div class="box stack"><b>پشتیبان‌گیری</b><div class="mut">اطلاعات فقط روی همین گوشی است (آهنگ‌ها در پشتیبان نیستند).</div><textarea id="bk" dir="ltr"></textarea><div class="row"><button onclick="backup()">ساخت و کپی</button><button class="g" onclick="restore()">بازیابی</button></div></div>`);
 window.backup=()=>{const o={};Object.keys(localStorage).filter(k=>k.startsWith('p_')).forEach(k=>o[k]=localStorage.getItem(k));const t=$('#bk');t.value=JSON.stringify(o);t.select();navigator.clipboard?.writeText(t.value).catch(()=>{});document.execCommand('copy')};
 window.restore=()=>{try{const o=JSON.parse($('#bk').value);if(!confirm('اطلاعات فعلی جایگزین شود؟'))return;Object.entries(o).forEach(([k,v])=>k.startsWith('p_')&&localStorage.setItem(k,v));go('home')}catch(e){alert('متن پشتیبان معتبر نیست')}};
@@ -978,16 +993,38 @@ const SYNC=NEWS_API+'sync/';
 const myId=()=>{let v=load('me','');if(!v){v=uid();save('me',v)}return v};
 const pairCode=()=>load('pair','');
 let syncErr=false,syncing=null;
-const noteTabs=()=>`<div class="ntabs">${[['notes','📝 یادداشت'],['tasks','✅ کارها'],['chat','💬 پیام‌ها']].map(t=>`<button class="glass ${ntb===t[0]?'gold':''}" onclick="setNtb('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
+const noteTabs=()=>`<div class="ntabs">${[['notes','📝 یادداشت'],['tasks','✅ کارها'],['chat','💬 پیام‌ها'],['journal','📔 خاطره']].map(t=>`<button class="glass ${ntb===t[0]?'gold':''}" onclick="setNtb('${t[0]}')">${t[1]}</button>`).join('')}</div>`;
 window.setNtb=t=>{ntb=t;go('notes')};
 const notesList=V.notes;
 V.notes=()=>{if(ntb==='notes'){notesList();$('#app .bar').insertAdjacentHTML('afterend',noteTabs());return}
+ if(ntb==='journal'){clearInterval(window.rt);drawJournal();return}
  const chat=ntb==='chat';
  $('#app').innerHTML=`<div class="bar"><button class="lnk gold" onclick="go('home')">‹ خانه</button></div>${noteTabs()}<div id="pairbox"></div>${chat?
  '<div id="chat"></div><div class="send"><input id="msg" maxlength="1000" placeholder="پیام…" onkeydown="if(event.key===\'Enter\')sendMsg()"><button onclick="sendMsg()">ارسال</button></div>':
  '<div class="group stack" style="padding:12px"><input id="tk" maxlength="200" placeholder="چه کاری؟ (مثلاً خرید نان)"><label class="row"><input type="checkbox" id="tkd" style="width:22px;height:22px"><span>هر روز تکرار شود</span></label><button onclick="addTask()">افزودن</button></div><div id="tl"></div>'}`;
  drawPair();chat?drawChat(true):drawTasks();sync();
  clearInterval(window.rt);if(pairCode())window.rt=setInterval(()=>{if(!document.hidden)sync()},8000)};
+/* دفتر خاطره روزانه: هر روز یک خط و حال آن روز */
+const MOODS=['😞','😕','😐','🙂','🤩'];
+let jMood=null,jShow=30;
+const jParts=k=>k.split('-').map(Number);
+const jTitle=k=>{const[y,m,d]=jParts(k);return`${pd(d)} ${MONTHS[m-1]} ${pd(y)}`};
+function drawJournal(){const all=load('journal',{}),today=key(noon()),cur=all[today]||{},[ty,tm,td]=jParts(today);
+ if(jMood===null)jMood=cur.m??3;
+ const keys=Object.keys(all).sort((a,b)=>{const x=jParts(a),y=jParts(b);return y[0]-x[0]||y[1]-x[1]||y[2]-x[2]});
+ const past=keys.filter(k=>{const[y,m,d]=jParts(k);return y<ty&&m===tm&&d===td});
+ const prev=`${tm===1?ty-1:ty}-${tm===1?12:tm-1}-${td}`;
+ const mem=(label,k)=>`<div class="box"><div class="mut">${label} • ${jTitle(k)} ${MOODS[all[k].m-1]||''}</div><div dir="auto" style="white-space:pre-wrap">${esc(all[k].t)}</div></div>`;
+ $('#app').innerHTML=`<div class="bar"><button class="lnk gold" onclick="go('home')">‹ خانه</button></div>${noteTabs()}
+ <div class="box stack"><b>امروز • ${jTitle(today)}</b>
+ <div class="ntabs" style="margin:0">${MOODS.map((e,i)=>`<button class="glass ${jMood===i+1?'gold':''}" data-m="${i+1}" style="font-size:24px" onclick="setMood(${i+1})">${e}</button>`).join('')}</div>
+ <textarea id="jt" maxlength="1000" rows="3" dir="auto" placeholder="امروز چطور گذشت؟">${esc(cur.t||'')}</textarea><button onclick="saveJournal()">${cur.t?'به‌روزرسانی':'ثبت خاطره'}</button></div>
+ ${past.map(k=>mem('🕰 همین روز در گذشته',k)).join('')}${all[prev]?mem('📆 یک ماه پیش',prev):''}
+ ${keys.length?`<div class="sec">خاطره‌ها (${fa(keys.length)})</div>`:''}${keys.slice(0,jShow).map(k=>`<div class="box"><div class="row"><span class="mut grow">${MOODS[all[k].m-1]||''} ${jTitle(k)}</span><button class="g" onclick="delJournal('${k}')">حذف</button></div><div dir="auto" style="white-space:pre-wrap">${esc(all[k].t)}</div></div>`).join('')}${keys.length>jShow?'<button class="g" onclick="moreJournal()">نمایش بیشتر</button>':''}`}
+window.setMood=m=>{jMood=m;document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('gold',+b.dataset.m===m))};
+window.saveJournal=()=>{const t=$('#jt').value.trim();if(!t){alert('یک خط بنویس');return}save('journal',{...load('journal',{}),[key(noon())]:{m:jMood,t,at:Date.now()}});drawJournal()};
+window.delJournal=k=>{if(!confirm('این خاطره حذف شود؟'))return;const a=load('journal',{});delete a[k];save('journal',a);if(k===key(noon()))jMood=null;drawJournal()};
+window.moreJournal=()=>{jShow+=30;drawJournal()};
 function drawPair(){const el=$('#pairbox');if(!el)return;const c=pairCode();
  el.innerHTML=c?`<div class="pairbar"><span>${syncErr?'⚠️ همگام‌سازی نشد (VPN؟)':'🔗 مشترک با همسرت'}</span><button onclick="sharePair()">ارسال کد</button><button onclick="unpair()">قطع</button></div>`:
  `<div class="box stack"><b>👫 اتصال به همسرت</b><div class="mut">یک نفر کد بسازد و برای دیگری بفرستد. هر کس کد را داشته باشد پیام‌ها و کارها را می‌بیند؛ به کس دیگری ندهید.</div><button onclick="makePair()">ساخت کد جدید</button><input id="pc" dir="ltr" placeholder="کد دریافتی"><button class="g" onclick="joinPair()">اتصال با کد</button></div>`}
@@ -1082,12 +1119,14 @@ function notifyItems(){const now=Date.now(),out=[],push=(id,at,text)=>{if(at>now
  const i=perInfo();if(i.s.length){const t=new Date((i.next-i.p.before)*864e5);t.setHours(9,0,0,0);push('period:'+i.next,t.getTime(),i.p.before?`🌸 حدود ${fa(i.p.before)} روز تا پریود بعدی`:'🌸 امروز احتمال شروع پریود است')}
  return out.sort((a,b)=>a.at-b.at).slice(0,150)}
 const NERR={'no-token':'توکن ربات هنوز در Cloudflare ثبت نشده است.','bad-init':'هویت تلگرام تأیید نشد. توکن باید مال همین ربات باشد؛ برنامه را ببندید و دوباره باز کنید.','no-init':'برنامه را از دکمه منوی ربات داخل تلگرام باز کنید.'};
+const notifyPrefs=()=>({brief:load('brief',{on:true,hour:8}),team:load('fbteam',null),
+ tasks:load('tasks',[]).filter(x=>!x.del&&(x.daily||!x.done)).slice(-10).map(x=>String(x.text).slice(0,100))});
 async function pushNotify(extra={}){const init=tg?.initData;if(!init)return{error:'no-init'};
- try{const r=await fetch(NEWS_API+'notify',{method:'POST',body:JSON.stringify({initData:init,items:notifyItems(),...extra})});return await r.json()}catch(e){return{error:'network'}}}
+ try{const r=await fetch(NEWS_API+'notify',{method:'POST',body:JSON.stringify({initData:init,items:notifyItems(),prefs:notifyPrefs(),...extra})});return await r.json()}catch(e){return{error:'network'}}}
 const nstat=t=>{localStorage.setItem('p_nstat',JSON.stringify(t));const el=$('#nst');if(el)el.textContent=t};
 const nResult=(r,okText)=>nstat(r.ok?okText:NERR[r.error]||'ناموفق: '+(r.error||'خطا'));
 let nTimer=null;
-window.onSave=k=>{if(!['rem','loans','checks','debts','period','tx'].includes(k)||!load('notify',false))return;clearTimeout(nTimer);nTimer=setTimeout(async()=>{const r=await pushNotify();nResult(r,`فعال است • ${fa(r.count)} یادآوری زمان‌بندی شده`)},1500)};
+window.onSave=k=>{if(!['rem','loans','checks','debts','period','tx','tasks','brief','fbteam'].includes(k)||!load('notify',false))return;clearTimeout(nTimer);nTimer=setTimeout(async()=>{const r=await pushNotify();nResult(r,`فعال است • ${fa(r.count)} یادآوری زمان‌بندی شده`)},1500)};
 window.enableNotify=()=>{const run=async()=>{nstat('در حال ارسال…');const r=await pushNotify({test:true});if(r.ok){save('notify',true);V.settings()}nResult(r,`پیام آزمایشی فرستاده شد ✅ • ${fa(r.count)} یادآوری زمان‌بندی شده`)};
  tg?.requestWriteAccess&&tg.isVersionAtLeast?.('6.9')?tg.requestWriteAccess(()=>run()):run()};
 window.disableNotify=async()=>{const r=await pushNotify({off:true});if(r.ok){save('notify',false);V.settings();nstat('خاموش شد')}else nResult(r,'')};
@@ -1207,6 +1246,9 @@ window.fbTeam=async(lg,id)=>{if(!id)return;const ok=fbStart('t'+id,()=>fbTeam(lg
  $('#app').innerHTML=`${fbBar('fbHome()','بازی‌ها')}<div class="box" style="text-align:center">${logo(team)}<h2 dir="auto">${esc(team.displayName||'')}</h2><button class="glass ${isFav?'gold':''}" onclick="fbFav()">${isFav?'⭐ تیم محبوب (حذف)':'☆ افزودن به تیم‌های من'}</button></div>
  ${list('بازی‌های بعدی',up.slice(0,5))}${list('نتایج اخیر',done.slice(0,8))}
  ${sq.length?`<div class="sec">بازیکنان</div><div class="group">${sq.map(p=>`<div class="cell"><b class="rk">${esc(p.jersey||'')}</b><div class="grow" dir="auto">${esc(p.displayName||'')}<div class="sub">${esc(p.position?.displayName||'')}${p.age?' • '+fa(p.age)+' ساله':''}</div></div></div>`).join('')}</div>`:''}`};
+
+/* اگر اسکریپت تلگرام زودتر از برنامه بارگذاری شده باشد */
+initTg();
 </script>
 </body>
 </html>

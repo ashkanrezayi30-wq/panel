@@ -332,6 +332,33 @@ button:not(.g):not(.lnk):not(.ft):not(.dc):not(.rb):not(.glass):not(.hb){border-
 .focus,.msg.mine{background:linear-gradient(150deg,#1f5fd6,#00a693)}
 .mt{height:360px;min-height:0;object-position:14% 0}
 .hero1{min-height:348px}
+/* ماشین زمان */
+.tmcard{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 12px;padding:13px 15px;text-align:right;border-radius:22px;background:linear-gradient(135deg,#1c49c4cc,#00a693cc);border:1px solid #ffffff55;white-space:normal}
+.tmcard i{font-style:normal;font-size:28px}.tmcard .grow{flex:1;min-width:0}.tmcard b,.tmcard small{display:block}.tmcard small{font-size:12px;opacity:.9}.tmcard em{font-style:normal;font-size:20px}
+.cnt{border-right:4px solid var(--c)!important}.cnt i{font-style:normal;font-size:30px}.cd{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;text-align:center}.cd span{background:#0006;border-radius:14px;padding:8px 0}.cd b{display:block;font-size:22px}.cd small{font-size:10px;opacity:.75}.cd strong{grid-column:1/-1;font-size:18px;padding:8px}
+.bar2{height:7px;border-radius:5px;background:#ffffff1f;overflow:hidden;margin-bottom:10px}.bar2 u{display:block;height:100%;background:var(--c)}
+/* پلیر */
+.vopen{width:100%;margin-bottom:12px;padding:13px}
+#vp{position:fixed;inset:0;z-index:50;background:#000;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#vp.rot{inset:auto;top:0;left:100vw;width:100vh;height:100vw;width:100dvh;height:100dvw;left:100dvw;transform-origin:0 0;transform:rotate(90deg)}
+.vmain{display:flex;width:100%;height:100%}.vstage{position:relative;flex:1;min-width:0;overflow:hidden}
+.vstage video{width:100%;height:100%;object-fit:contain;display:block}.vdim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+.vsub{position:absolute;left:4%;right:4%;bottom:12%;text-align:center;font-size:18px;line-height:1.7;white-space:pre-line;text-shadow:0 0 4px #000,0 1px 3px #000;pointer-events:none;unicode-bidi:plaintext}
+.vtip{position:absolute;top:22%;left:50%;transform:translateX(-50%);background:#000b;padding:8px 16px;border-radius:14px;font-size:15px;max-width:90%;text-align:center;pointer-events:none;z-index:3}
+.vtoast{position:absolute;top:60px;right:10px;max-width:70%;background:#00a693ee;padding:8px 12px;border-radius:14px;font-size:13px;pointer-events:none;z-index:3}
+.vui{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;transition:opacity .2s}.vui.off{opacity:0;visibility:hidden}.vui button,.vui input{pointer-events:auto}
+#vp button{background:#0009;border:1px solid #ffffff2e;box-shadow:none;color:#fff;border-radius:14px;min-width:40px;height:40px;padding:0 9px;font-size:14px;position:relative}
+.vtop,.vbtns{display:flex;align-items:center;gap:6px}.vtop{padding:calc(10px + env(safe-area-inset-top)) 10px 10px;background:linear-gradient(#000c,transparent)}.vname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.vbadge{position:absolute;top:3px;right:3px;width:10px;height:10px;border-radius:50%;background:#ff4f6d}
+.vmid{display:flex;justify-content:center;align-items:center;gap:26px}#vp .vmid button{width:56px;height:56px;border-radius:50%}#vp .vmid .vplay{width:72px;height:72px;font-size:22px;background:#00a693cc}
+.vbot{padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000d)}.vline{display:flex;align-items:center;gap:8px;font-size:12px}.vseek{flex:1;min-width:0;padding:0;background:none;border:0;accent-color:#00c2a8;height:28px}.vbtns{justify-content:space-between;margin-top:6px}
+#vp .vunlock{position:absolute;left:12px;top:50%}
+.vmenu{position:absolute;right:8px;left:8px;max-width:340px;margin:auto;top:60px;bottom:8px;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:8px;z-index:4}.vmenu[hidden]{display:none}.vmenu>*{background:#0b1218f2;border-radius:14px;padding:6px}.vr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}.vr span{flex:1}
+.vchat{width:min(36%,260px);min-width:150px;display:flex;flex-direction:column;background:#0a0f16;border-left:1px solid #ffffff22;padding:8px;gap:6px}.vchat[hidden]{display:none}
+.vstat{display:flex;flex-direction:column;gap:6px;font-size:11px;color:#b9c6cc}
+.vmsgs{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:5px}.vm{align-self:flex-start;background:#ffffff1a;border-radius:12px;padding:5px 9px;font-size:12.5px;max-width:95%;overflow-wrap:anywhere}.vm.mine{align-self:flex-end;background:#1f5fd6}
+.vemo{display:flex;flex-wrap:wrap;gap:3px}#vp .vemo button{min-width:30px;height:30px;padding:0 3px}.vform{display:flex;gap:4px}.vform input{flex:1;min-width:0;width:100%;padding:8px;font-size:13px;user-select:text;-webkit-user-select:text}#vp .vform button{min-width:34px;height:auto}
+.vstage:has(.vui:not(.off)) .vsub{bottom:104px}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" media="print" onload="this.media='all'">
 </head>
@@ -366,7 +393,7 @@ function initTg(){const w=window.Telegram&&Telegram.WebApp;if(tg||!w||!w.initDat
  try{tg.setHeaderColor('#05080d');tg.setBackgroundColor('#05080d')}catch(e){}
  tg.BackButton.onClick(()=>go('home'));go(view)}
 function markNav(v){document.querySelectorAll('.bnav button').forEach(b=>{b.classList.toggle('on',b.dataset.v===v);if(!b.firstElementChild)return})}
-function go(v){if(v!=='fun')leaveRoom();view=v;document.body.className='v-'+v;clearInterval(window.rt);if(tg)v==='home'?tg.BackButton.hide():tg.BackButton.show();markNav(v);V[v]();scrollTo(0,0)}
+function go(v){window.vpClose?.();if(v!=='fun')leaveRoom();view=v;document.body.className='v-'+v;clearInterval(window.rt);if(tg)v==='home'?tg.BackButton.hide():tg.BackButton.show();markNav(v);V[v]();scrollTo(0,0)}
 const page=(title,html)=>{$('#app').innerHTML=`<button class="back" onclick="go('home')">→ بازگشت</button><h2>${title}</h2>${html}`};
 const del=(k,id,v)=>{if(!confirm('حذف شود؟'))return;save(k,load(k,[]).filter(x=>x.id!==id));go(v||view)};
 
@@ -457,6 +484,7 @@ V.cal=()=>{const j=jal(sel),first=add(sel,1-j.d),ev=load('events',[]),today=key(
  const remRow=(x,full)=>`<div class="cell"><i class="stripe" style="background:#ff9f0a"></i><div class="grow">🔔 ${esc(x.text)}<div class="sub">${full?jText(new Date(x.at))+' — ':''}${new Date(x.at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}${x.at<Date.now()?' • گذشته':''}</div></div><button class="lnk red" onclick="del('rem','${x.id}')">حذف</button></div>`;
  $('#app').innerHTML=`<div class="bar"><button class="lnk red" onclick="go('home')">‹ خانه</button><span class="grow"></span><button class="lnk red" onclick="pickDay(${noon().getTime()})">امروز</button><button class="lnk red plus" aria-label="رویداد جدید" onclick="$('#sheet').hidden=false;$('#ev').focus()">＋</button></div>
  <div class="bar"><h1 class="big">${MONTHS[j.m-1]} <span class="red">${pd(j.y)}</span></h1><span class="grow"></span><button class="lnk red" aria-label="ماه قبل" onclick="month(-1)">›</button><button class="lnk red" aria-label="ماه بعد" onclick="month(1)">‹</button></div>
+ ${cCard()}
  <div class="ios-cal" id="grid">${['ش','ی','د','س','چ','پ','ج'].map(x=>`<span class="wd">${x}</span>`).join('')}${'<span></span>'.repeat(pad)}
  ${days.map(x=>{const q=jal(x),K=key(x);return`<button class="d ${perClass(x)} ${x.getDay()===5||HOL[q.m+'-'+q.d]?'off':''} ${K===today?'now':''} ${K===k?'sel':''}" onclick="pickDay(${x.getTime()})"><b>${pd(q.d)}</b><small>${pd(x.getDate())}</small><i class="${ev.some(e=>e.day===K)||rm.some(x=>key(new Date(x.at))===K)?'dot':''}"></i></button>`}).join('')}</div>
  <div class="sec">${jText(sel)} <span dir="ltr">• ${sel.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</span></div>
@@ -1215,7 +1243,7 @@ const WST={watching:'در حال دیدن',plan:'می‌خوام ببینم',don
 const watches=()=>load('watch',[]);
 const putW=(id,patch)=>{save('watch',watches().map(x=>x.id===id?{...x,...patch,at:Date.now()}:x));V.watch()};
 V.watch=()=>{const all=watches(),l=all.filter(x=>wtab==='all'||x.status===wtab).sort((a,b)=>b.at-a.at),e=wedit&&(all.find(x=>x.id===wedit)||{status:wtab==='all'?'watching':wtab,type:'series',season:1,ep:0});
- const head=`<div class="bar"><button class="glass" onclick="go('duo')">‹ دنیای دونفره</button><span class="grow"></span><button class="glass gold" onclick="editW('new')">＋ افزودن</button></div><h1 class="big">🎬 فیلم و سریال</h1>`;
+ const head=`<div class="bar"><button class="glass" onclick="go('duo')">‹ دنیای دونفره</button><span class="grow"></span><button class="glass gold" onclick="editW('new')">＋ افزودن</button></div><h1 class="big">🎬 فیلم و سریال</h1><button class="vopen" onclick="vpPick()">▶ پخش فیلم از گوشی (تنها یا دونفره)</button>`;
  const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${String(v)===k?'selected':''}>${t}</option>`).join('');
  const scores=Object.fromEntries([['0','بدون نمره'],...[1,2,3,4,5,6,7,8,9,10].map(n=>[String(n),'⭐ '+fa(n)+' از ۱۰'])]);
  const form=e?`<div class="box stack"><input id="wt" maxlength="120" placeholder="اسم فیلم یا سریال" value="${esc(e.title||'')}"><select id="wk" onchange="$('#wser').hidden=this.value!=='series'">${opt({series:'سریال',movie:'فیلم'},e.type)}</select><select id="ws">${opt(WST,e.status)}</select>
@@ -1260,6 +1288,149 @@ setTimeout(checkPer,800);
 
 
 /* اعلان ربات: فهرست یادآوری‌ها به سرور فرستاده می‌شود */
+/* ===== ماشین زمان: شمارش معکوس ===== */
+const CT={birth:['🎂','تولد','#ff5fa0'],trip:['✈️','سفر','#1f5fd6'],holiday:['🏖','تعطیلات','#e8a12a'],love:['💍','سالگرد','#e0355f'],project:['🚀','شروع پروژه','#00a693'],goal:['🎯','هدف','#2f8f5b'],other:['⭐','رویداد دیگر','#5b6cff']};
+const counts=()=>load('count',[]);
+function j2g(y,m,d){let g=add(new Date(y+621,2,21,12),(m<=7?(m-1)*31:186+(m-7)*30)+d-1);
+ for(let i=0;i<6;i++){const j=jal(g),diff=(y-j.y)*365+(((m<=7?(m-1)*31:186+(m-7)*30)+d)-((j.m<=7?(j.m-1)*31:186+(j.m-7)*30)+j.d));if(!diff)break;g=add(g,diff>0?1:-1)}return g}
+/* لحظه هدف؛ برای تکرار سالانه نزدیک‌ترین نوبت بعدی */
+function cTarget(c,now=Date.now()){const[h,mi]=(c.time||'00:00').split(':').map(Number),at=y=>{const g=j2g(y,c.m,Math.min(c.d,mDays(c.m)));g.setHours(h,mi,0,0);return g.getTime()};
+ if(!c.yearly)return at(c.y);let y=Math.max(c.y,jal(noon()).y);while(at(y)+864e5<=now)y++;return at(y)}
+function cParts(ms){const s=Math.floor(ms/1000);return[Math.floor(s/86400),Math.floor(s/3600)%24,Math.floor(s/60)%60,s%60]}
+const cShort=(t,now=Date.now())=>{const left=t-now;if(left<=0)return left>-864e5?'همین امروزه! 🎉':`${fa(Math.floor(-left/864e5))} روز گذشته`;const[d,h]=cParts(left);return d?`${fa(d)} روز مانده`:h?`${fa(h)} ساعت مانده`:'کمتر از یک ساعت'};
+const cSorted=()=>{const now=Date.now();return counts().map(c=>({...c,t:cTarget(c,now)})).sort((a,b)=>(a.t+864e5<now)-(b.t+864e5<now)||a.t-b.t)};
+function cCard(){const n=cSorted().find(c=>c.t+864e5>Date.now());
+ return`<button class="tmcard" onclick="go('count')"><i>⏳</i><span class="grow"><b>ماشین زمان</b><small>${n?`${CT[n.type][0]} ${esc(n.title)} • ${cShort(n.t)}`:'تولد، سفر، سالگرد… شمارش معکوس بساز'}</small></span><em>‹</em></button>`}
+let cEdit=null;
+V.count=()=>{clearInterval(window.rt);const l=cSorted(),e=cEdit&&(counts().find(c=>c.id===cEdit)||{type:'birth'}),j=e&&e.y?e:jal(noon());
+ $('#app').innerHTML=`<div class="bar"><button class="glass" onclick="go('cal')">‹ تقویم</button><span class="grow"></span><button class="glass gold" onclick="editCount('new')">＋ افزودن</button></div><h1 class="big">⏳ ماشین زمان</h1>
+ ${e?`<div class="box stack"><input id="ct" maxlength="60" placeholder="عنوان (مثلاً تولد سارا)" value="${esc(e.title||'')}"><select id="cy">${Object.entries(CT).map(([k,v])=>`<option value="${k}" ${e.type===k?'selected':''}>${v[0]} ${v[1]}</option>`).join('')}</select>${dateIn('k')}<label class="sub">ساعت (اختیاری)<input id="ch" type="time" value="${esc(e.time||'')}"></label><label class="row"><input type="checkbox" id="cr" ${e.yearly?'checked':''} style="width:22px;height:22px"><span>هر سال تکرار شود</span></label><button onclick="saveCount()">ذخیره</button><button class="g" onclick="editCount(null)">انصراف</button></div>`:''}
+ ${l.map(c=>{const k=CT[c.type]||CT.other;return`<div class="box cnt" style="--c:${k[2]}" data-t="${c.t}" data-from="${c.yearly?c.t-365*864e5:c.made}"><div class="row"><i>${k[0]}</i><div class="grow"><b dir="auto">${esc(c.title)}</b><div class="mut">${k[1]} • ${jText(new Date(c.t))}${c.time?' • ساعت '+pd(c.time):''}${c.yearly?' • هر سال':''}</div></div></div><div class="cd"></div><div class="bar2"><u></u></div><div class="row"><button class="g" onclick="editCount('${c.id}')">ویرایش</button><button class="g" onclick="delCount('${c.id}')">حذف</button></div></div>`}).join('')||(e?'':'<div class="box mut">هنوز شمارشی نساختی. «＋ افزودن» را بزن.</div>')}`;
+ if(e&&e.y){$('#kd').value=e.d;$('#km').value=e.m;$('#ky').value=e.y}
+ tickCount();window.rt=setInterval(tickCount,1000)};
+function tickCount(){const now=Date.now();document.querySelectorAll('.cnt').forEach(el=>{const t=+el.dataset.t,from=+el.dataset.from,left=t-now,p=cParts(Math.max(0,left));
+ el.querySelector('.cd').innerHTML=left>0?['روز','ساعت','دقیقه','ثانیه'].map((n,i)=>`<span><b>${fa(p[i])}</b><small>${n}</small></span>`).join(''):`<strong>${cShort(t,now)}</strong>`;
+ el.querySelector('u').style.width=Math.max(0,Math.min(100,(now-from)/(t-from||1)*100))+'%'})}
+window.editCount=id=>{cEdit=id;V.count();scrollTo(0,0)};
+window.saveCount=()=>{const title=$('#ct').value.trim(),due=dateVal('k');if(!title||!due){alert('عنوان و تاریخ را درست وارد کن');return}
+ const old=counts().find(c=>c.id===cEdit),c={id:old?.id||uid(),title,type:$('#cy').value,...due,time:$('#ch').value,yearly:$('#cr').checked,made:old?.made||Date.now()};
+ save('count',[...counts().filter(x=>x.id!==c.id),c]);cEdit=null;V.count()};
+window.delCount=id=>{if(!confirm('حذف شود؟'))return;save('count',counts().filter(x=>x.id!==id));V.count()};
+
+/* ===== پلیر فیلم ===== */
+let vp=null;
+const vfmt=s=>{if(!isFinite(s))return'0:00';s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const vinput=(accept,fn)=>{const i=document.createElement('input');i.type='file';if(accept)i.accept=accept;i.hidden=true;i.onchange=()=>{const f=i.files[0];i.remove();if(f)fn(f)};document.body.appendChild(i);i.click()};
+window.vpPick=()=>vinput('video/*,.mkv,.mp4,.webm,.m4v,.mov',vpOpen);
+function parseSubs(text){const sec=t=>t.replace(',','.').split(':').reduce((a,n)=>a*60+parseFloat(n),0);
+ return text.replace(/\r/g,'').split(/\n{2,}/).map(b=>{const l=b.split('\n'),i=l.findIndex(x=>x.includes('-->'));if(i<0)return null;const[a,z]=l[i].split('-->').map(x=>x.trim().split(/\s+/)[0]);
+  return{a:sec(a),z:sec(z),t:l.slice(i+1).join('\n').replace(/<[^>]*>|\{[^}]*\}/g,'')}}).filter(x=>x&&x.t&&x.z>x.a)}
+function decodeSubs(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1256').decode(buf)}}
+function vpOpen(file){vpClose();try{player.pause()}catch(e){}
+ const el=document.createElement('div');el.id='vp';el.dir='ltr';
+ el.innerHTML=`<div class="vmain"><div class="vstage"><video playsinline preload="metadata"></video><div class="vdim"></div><div class="vsub" dir="rtl"></div><div class="vtip" dir="rtl" hidden></div>
+ <div class="vui"><div class="vtop"><button data-a="close">✕</button><span class="vname" dir="auto"></span><button data-a="subs">CC</button><button data-a="more">⋮</button><button data-a="chat">💬<i class="vbadge" hidden></i></button></div>
+ <div class="vmid"><button data-a="back">⟲10</button><button data-a="play" class="vplay">▶</button><button data-a="fwd">10⟳</button></div>
+ <div class="vbot"><div class="vline"><span class="vt">0:00</span><input type="range" class="vseek" min="0" max="1000" value="0"><span class="vd">0:00</span></div>
+ <div class="vbtns"><button data-a="lock">🔓</button><button data-a="speed">1×</button><button data-a="fit">قاب</button><button data-a="ab">A-B</button><button data-a="mute">🔊</button><button data-a="rotate">⤾ چرخش</button></div></div></div>
+ <button class="vunlock" hidden>🔒</button><div class="vmenu" dir="rtl" hidden></div><div class="vtoast" dir="rtl" hidden></div></div>
+ <aside class="vchat" dir="rtl" hidden><div class="vstat"></div><div class="vmsgs"></div><div class="vemo">${['❤️','😂','😍','😮','😢','👏'].map(x=>`<button data-e="${x}">${x}</button>`).join('')}</div><form class="vform"><input maxlength="300" dir="auto" placeholder="پیام…"><button>➤</button></form></aside></div>`;
+ document.body.appendChild(el);
+ const q=s=>el.querySelector(s),v=q('video'),url=URL.createObjectURL(file),id=file.name+'|'+file.size,pos=load('vpos',{});
+ vp={el,v,url,id,name:file.name,subs:[],delay:0,size:18,bright:1,locked:false,rot:false,fit:0,ab:[],sleep:0,ws:null,role:null,peer:false,ping:0};
+ const S=vp;v.src=url;q('.vname').textContent=file.name;
+ let hideT=0,tipT=0,toastT=0;
+ const ui=on=>{q('.vui').classList.toggle('off',!on);clearTimeout(hideT);if(on)hideT=setTimeout(()=>{if(vp===S&&!v.paused&&q('.vmenu').hidden)ui(false)},3500)};
+ const tip=(t,ms=700)=>{const e=q('.vtip');e.textContent=t;e.hidden=false;clearTimeout(tipT);tipT=setTimeout(()=>e.hidden=true,ms)};
+ S.toast=t=>{const e=q('.vtoast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3500)};
+ const send=m=>{if(S.ws&&S.ws.readyState===1)S.ws.send(JSON.stringify(m))};
+ const share=a=>send({t:'v',a,time:v.currentTime,rate:v.playbackRate});
+ const play=()=>v.play().catch(()=>tip('برای پخش دوباره بزن'));
+ const toggle=()=>{if(v.paused){play();share('play')}else{v.pause();share('pause')}ui(true)};
+ const seek=t=>{v.currentTime=Math.max(0,Math.min(v.duration||0,t));share('seek')};
+ const rate=r=>{v.playbackRate=r;q('[data-a=speed]').textContent=r+'×'};
+ v.onloadedmetadata=()=>{q('.vd').textContent=vfmt(v.duration);const p=pos[id];if(p>10&&p<v.duration-20){v.currentTime=p;tip('ادامه از '+vfmt(p),1500)}play();send({t:'hello',name:myName(),dur:v.duration})};
+ v.onerror=()=>{const e=q('.vtip');e.textContent='این فرمت در تلگرام پخش نمی‌شود. فایل mp4 (H.264 + AAC) را امتحان کن.';e.hidden=false;clearTimeout(tipT)};
+ v.onplay=v.onpause=()=>{q('.vplay').textContent=v.paused?'▶':'❚❚';ui(true)};
+ let saved=0;
+ v.ontimeupdate=()=>{const t=v.currentTime;q('.vt').textContent=vfmt(t);if(!S.seeking)q('.vseek').value=v.duration?t/v.duration*1000:0;
+  if(S.ab.length===2&&t>=S.ab[1])v.currentTime=S.ab[0];
+  const s=S.subs.find(x=>t-S.delay>=x.a&&t-S.delay<x.z),sub=q('.vsub');if(sub.textContent!==(s?s.t:''))sub.textContent=s?s.t:'';
+  if(Math.abs(t-saved)>5){saved=t;S.savePos()}};
+ S.savePos=()=>{if(!v.duration)return;const p=load('vpos',{});delete p[id];p[id]=Math.floor(v.currentTime);save('vpos',Object.fromEntries(Object.entries(p).slice(-40)))};
+ q('.vseek').oninput=e=>{S.seeking=true;tip(vfmt(e.target.value/1000*v.duration));ui(true)};
+ q('.vseek').onchange=e=>{S.seeking=false;seek(e.target.value/1000*v.duration)};
+
+ /* منوی تنظیمات و زیرنویس */
+ const menu=()=>{const m=q('.vmenu');if(!m.hidden){m.hidden=true;return}
+  m.innerHTML=`<button data-m="file">📄 انتخاب فایل زیرنویس (srt / vtt)</button><div class="vr"><span>هماهنگی زیرنویس</span><button data-m="d-">−۰٫۵</button><b class="vdl">${fa(S.delay)}</b><button data-m="d+">+۰٫۵</button></div><div class="vr"><span>اندازه زیرنویس</span><button data-m="s-">A−</button><button data-m="s+">A+</button></div><button data-m="off">حذف زیرنویس</button><div class="vr"><span>تایمر خواب</span>${[0,15,30,60].map(n=>`<button data-m="z${n}">${n?fa(n)+'′':'خاموش'}</button>`).join('')}</div><button data-m="other">🎞 فیلم دیگر</button>`;m.hidden=false;ui(true)};
+ q('.vmenu').onclick=e=>{const k=e.target.dataset.m;if(!k)return;const sub=q('.vsub');
+  if(k==='file')vinput('.srt,.vtt',async f=>{S.subs=parseSubs(decodeSubs(await f.arrayBuffer()));q('.vmenu').hidden=true;tip(S.subs.length?'زیرنویس اضافه شد':'زیرنویس خوانده نشد',1500)});
+  else if(k==='d-'||k==='d+'){S.delay+=k==='d+'?.5:-.5;q('.vdl').textContent=fa(S.delay)}
+  else if(k==='s-'||k==='s+'){S.size=Math.max(12,Math.min(40,S.size+(k==='s+'?2:-2)));sub.style.fontSize=S.size+'px'}
+  else if(k==='off'){S.subs=[];sub.textContent='';q('.vmenu').hidden=true}
+  else if(k==='other'){q('.vmenu').hidden=true;vpPick()}
+  else if(k[0]==='z'){clearTimeout(S.sleep);const n=+k.slice(1);if(n)S.sleep=setTimeout(()=>{v.pause();share('pause')},n*60000);q('.vmenu').hidden=true;tip(n?`خاموشی تا ${fa(n)} دقیقه دیگر`:'تایمر خاموش شد',1200)}};
+
+ /* دکمه‌ها */
+ const fits=[['contain','قاب'],['cover','پر'],['fill','کشیده']];
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;ui(true);
+  if(a==='close')vpClose();else if(a==='play')toggle();else if(a==='back')seek(v.currentTime-10);else if(a==='fwd')seek(v.currentTime+10);
+  else if(a==='subs'||a==='more')menu();
+  else if(a==='speed'){const r=[1,1.25,1.5,2,.5,.75];rate(r[(r.indexOf(v.playbackRate)+1)%r.length]);share('rate')}
+  else if(a==='fit'){S.fit=(S.fit+1)%3;v.style.objectFit=fits[S.fit][0];tip(fits[S.fit][1])}
+  else if(a==='ab'){if(S.ab.length===2){S.ab=[];tip('تکرار خاموش')}else if(!S.ab.length){S.ab=[v.currentTime];tip('نقطه A ثبت شد')}else if(v.currentTime>S.ab[0]+1){S.ab.push(v.currentTime);tip('تکرار A تا B')}b.textContent=['A-B','A…','A⇄B'][S.ab.length]}
+  else if(a==='mute'){v.muted=!v.muted;b.textContent=v.muted?'🔇':'🔊'}
+  else if(a==='lock'){S.locked=true;ui(false);q('.vunlock').hidden=false;q('.vmenu').hidden=true}
+  else if(a==='rotate'){S.rot=!S.rot;el.classList.toggle('rot',S.rot)}
+  else if(a==='chat'){const c=q('.vchat');c.hidden=!c.hidden;q('.vbadge').hidden=true}});
+ q('.vunlock').onclick=()=>{S.locked=false;q('.vunlock').hidden=true;ui(true)};
+
+ /* حرکت انگشت: جلو/عقب، صدا، نور، دوبار ضربه، نگه‌داشتن */
+ const st=q('.vstage');let g=null,lastTap=0,tapT=0;
+ const local=e=>{const r=st.getBoundingClientRect();return S.rot?{x:e.clientY-r.top,y:r.right-e.clientX,w:r.height,h:r.width}:{x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height}};
+ st.onpointerdown=e=>{if(S.locked||e.target.closest('button,input,.vmenu'))return;const p=local(e);g={...p,sx:p.x,sy:p.y,mode:'',t:v.currentTime,vol:v.volume,br:S.bright};
+  g.hold=setTimeout(()=>{if(g&&!g.mode&&!v.paused){g.mode='hold';g.rate=v.playbackRate;v.playbackRate=2;tip('⏩ ۲× ',60000)}},600);try{st.setPointerCapture(e.pointerId)}catch(x){}};
+ st.onpointermove=e=>{if(!g||g.mode==='hold')return;const p=local(e),dx=p.x-g.sx,dy=p.y-g.sy;
+  if(!g.mode){if(Math.hypot(dx,dy)<14)return;clearTimeout(g.hold);g.mode=Math.abs(dx)>Math.abs(dy)?'seek':g.sx>g.w/2?'vol':'bright'}
+  if(g.mode==='seek'){g.to=Math.max(0,Math.min(v.duration||0,g.t+dx/g.w*120));tip(`${vfmt(g.to)}  (${g.to>=g.t?'+':'−'}${vfmt(Math.abs(g.to-g.t))})`)}
+  else if(g.mode==='vol'){const x=Math.max(0,Math.min(1,g.vol-dy/g.h*1.3));v.volume=x;v.muted=false;tip('🔊 '+fa(Math.round(x*100))+'٪')}
+  else{S.bright=Math.max(.15,Math.min(1,g.br-dy/g.h*1.3));q('.vdim').style.opacity=1-S.bright;tip('☀️ '+fa(Math.round(S.bright*100))+'٪')}};
+ st.onpointerup=st.onpointercancel=e=>{if(!g)return;const a=g;g=null;clearTimeout(a.hold);
+  if(a.mode==='hold'){v.playbackRate=a.rate;q('.vtip').hidden=true;return}
+  if(a.mode==='seek'&&a.to!=null){seek(a.to);return}if(a.mode||e.type==='pointercancel')return;
+  q('.vmenu').hidden=true;const now=Date.now();
+  if(now-lastTap<300){clearTimeout(tapT);lastTap=0;const third=a.sx/a.w;if(third<.35){seek(v.currentTime-10);tip('−۱۰ ثانیه')}else if(third>.65){seek(v.currentTime+10);tip('+۱۰ ثانیه')}else toggle()}
+  else{lastTap=now;tapT=setTimeout(()=>ui(q('.vui').classList.contains('off')),300)}};
+
+ /* تماشای دونفره: هر دو همان فایل را دارند؛ فقط فرمان‌ها و چت رد و بدل می‌شود */
+ const stat=()=>{const e=q('.vstat');if(!pairCode()){e.innerHTML='برای تماشای دونفره اول در «دنیای دونفره ← دفتر خاطره» به همسرت وصل شو.';return}
+  e.innerHTML=S.role?`<b>${S.peer?'🟢 همسرت اینجاست':'⏳ منتظر همسرت…'}</b><button data-j="sync">هماهنگ کن</button>`:`<span>هر دو همین فیلم را باز کنید؛ یکی «شروع» بزند و دیگری «پیوستن».</span><button data-j="host">شروع تماشا</button><button data-j="guest">پیوستن</button>`};
+ const msg=(who,text,mine)=>{const box=q('.vmsgs'),d=document.createElement('div');d.className='vm'+(mine?' mine':'');d.dir='auto';d.textContent=(mine?'':who+': ')+text;box.appendChild(d);while(box.children.length>100)box.firstChild.remove();box.scrollTop=1e9;
+  if(!mine&&q('.vchat').hidden){S.toast(who+': '+text);q('.vbadge').hidden=false}};
+ const state=()=>send({t:'state',time:v.currentTime,paused:v.paused,rate:v.playbackRate,dur:v.duration});
+ const apply=(time,paused,r)=>{if(r&&r!==v.playbackRate)rate(r);if(isFinite(time)&&Math.abs(v.currentTime-time)>1.5)v.currentTime=time;if(paused===true&&!v.paused)v.pause();if(paused===false&&v.paused)play()};
+ const join=async role=>{const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('watch:'+pairCode()))),A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',code=[...h.slice(0,6)].map(b=>A[b%32]).join('');
+  if(vp!==S)return;S.role=role;const open=()=>{const ws=S.ws=new WebSocket(`${ROOM_API}${code}?role=${role}`);
+   ws.onopen=()=>{clearInterval(S.ping);S.ping=setInterval(()=>ws.readyState===1&&ws.send('ping'),25000);send({t:'hello',name:myName(),dur:v.duration});stat()};
+   ws.onclose=()=>{if(vp!==S||S.ws!==ws)return;clearInterval(S.ping);S.peer=false;stat();setTimeout(()=>{if(vp===S&&S.role)open()},3000)};
+   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}const who=m.name||S.other||'همسر';
+    if(m.t==='peer'){S.peer=m.on;stat()}
+    else if(m.t==='hello'){S.peer=true;S.other=m.name;stat();if(m.dur&&v.duration&&Math.abs(m.dur-v.duration)>3)msg('⚠️','طول دو فیلم فرق دارد؛ مطمئن شوید فایل یکی است.');if(role==='host')state()}
+    else if(m.t==='v'){apply(+m.time,m.a==='play'?false:m.a==='pause'?true:undefined,+m.rate);tip({play:'▶ پخش توسط همسرت',pause:'❚❚ توقف توسط همسرت',seek:'⏩ همسرت جابه‌جا کرد',rate:'سرعت تغییر کرد'}[m.a]||'',1200)}
+    else if(m.t==='state'){if(role==='guest')apply(+m.time,!!m.paused,+m.rate)}
+    else if(m.t==='chat'){msg(who,String(m.text||'').slice(0,300))}}};
+  open();stat()};
+ S.beat=setInterval(()=>{if(S.role==='host'&&S.peer&&!v.paused)state()},6000);
+ q('.vstat').onclick=e=>{const k=e.target.dataset.j;if(!k)return;if(k==='sync'){share(v.paused?'pause':'play');tip('هماهنگ شد')}else join(k)};
+ const say=text=>{if(!S.peer){S.toast('هنوز همسرت وصل نیست');return}send({t:'chat',text,name:myName()||'همسر'});msg('',text,true)};
+ q('.vform').onsubmit=e=>{e.preventDefault();const i=q('.vform input'),t=i.value.trim();if(t){say(t);if(S.peer)i.value=''}};
+ q('.vemo').onclick=e=>{const k=e.target.dataset.e;if(k)say(k)};
+ stat();ui(true);
+ if(tg){try{tg.disableVerticalSwipes?.();tg.requestFullscreen?.()}catch(e){}}}
+window.vpClose=()=>{const S=vp;if(!S)return;S.savePos();vp=null;clearInterval(S.ping);clearInterval(S.beat);clearTimeout(S.sleep);if(S.ws)S.ws.close();S.v.pause();S.v.removeAttribute('src');S.v.load();URL.revokeObjectURL(S.url);S.el.remove();
+ if(tg){try{tg.enableVerticalSwipes?.();tg.exitFullscreen?.()}catch(e){}}};
+
 function notifyItems(){const now=Date.now(),out=[],push=(id,at,text)=>{if(at>now-6e5)out.push({id:String(id),at,text:String(text).slice(0,500)})};
  load('rem',[]).forEach(x=>{if(!x.done)push(x.id,x.at,'🔔 '+x.text)});
  /* تاریخ شمسی سررسیدها به تاریخ میلادی، ساعت ۹ صبح */
@@ -1269,6 +1440,7 @@ function notifyItems(){const now=Date.now(),out=[],push=(id,at,text)=>{if(at>now
  loans().forEach(l=>{for(let i=0;i<l.count;i++)if(!isPaid(l,i))money(l.id+':'+i,addM(l.first,i),`قسط ${fa(i+1)} ${l.title}`,l.pay)});
  checks().forEach(c=>{if(!txs().some(x=>x.ref===c.id))money(c.id,c.due,`چک ${c.kind==='out'?'پرداختی':'دریافتی'} ${c.title}`,c.amount)});
  debts().forEach(d=>{if(d.due&&debtLeft(d)>0)money(d.id,d.due,`${d.kind==='out'?'بدهی به':'طلب از'} ${d.title}`,debtLeft(d))});
+ counts().forEach(c=>{const t=cTarget(c);if(!t)return;const at=c.time?t:t+9*36e5,k=CT[c.type]||CT.other;push('cd:'+c.id+':'+at,at,`${k[0]} امروز: ${c.title}`);push('cd:'+c.id+':'+at+':pre',at-864e5,`⏳ فردا: ${c.title}`)});
  const i=perInfo();if(i.s.length){const t=new Date((i.next-i.p.before)*864e5);t.setHours(9,0,0,0);push('period:'+i.next,t.getTime(),i.p.before?`🌸 حدود ${fa(i.p.before)} روز تا پریود بعدی`:'🌸 امروز احتمال شروع پریود است')}
  return out.sort((a,b)=>a.at-b.at).slice(0,150)}
 const NERR={'no-token':'توکن ربات هنوز در Cloudflare ثبت نشده است.','bad-init':'هویت تلگرام تأیید نشد. توکن باید مال همین ربات باشد؛ برنامه را ببندید و دوباره باز کنید.','no-init':'برنامه را از دکمه منوی ربات داخل تلگرام باز کنید.'};
@@ -1279,7 +1451,7 @@ async function pushNotify(extra={}){const init=tg?.initData;if(!init)return{erro
 const nstat=t=>{localStorage.setItem('p_nstat',JSON.stringify(t));const el=$('#nst');if(el)el.textContent=t};
 const nResult=(r,okText)=>nstat(r.ok?okText:NERR[r.error]||'ناموفق: '+(r.error||'خطا'));
 let nTimer=null;
-window.onSave=k=>{if(!['rem','loans','checks','debts','period','tx','tasks','brief','fbteam'].includes(k)||!load('notify',false))return;clearTimeout(nTimer);nTimer=setTimeout(async()=>{const r=await pushNotify();nResult(r,`فعال است • ${fa(r.count)} یادآوری زمان‌بندی شده`)},1500)};
+window.onSave=k=>{if(!['rem','loans','checks','debts','period','tx','tasks','brief','fbteam','count'].includes(k)||!load('notify',false))return;clearTimeout(nTimer);nTimer=setTimeout(async()=>{const r=await pushNotify();nResult(r,`فعال است • ${fa(r.count)} یادآوری زمان‌بندی شده`)},1500)};
 window.enableNotify=()=>{const run=async()=>{nstat('در حال ارسال…');const r=await pushNotify({test:true});if(r.ok){save('notify',true);V.settings()}nResult(r,`پیام آزمایشی فرستاده شد ✅ • ${fa(r.count)} یادآوری زمان‌بندی شده`)};
  tg?.requestWriteAccess&&tg.isVersionAtLeast?.('6.9')?tg.requestWriteAccess(()=>run()):run()};
 window.disableNotify=async()=>{const r=await pushNotify({off:true});if(r.ok){save('notify',false);V.settings();nstat('خاموش شد')}else nResult(r,'')};

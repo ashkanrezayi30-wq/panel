@@ -355,15 +355,17 @@ export class Room {
     const f = await parseFilm(this.env, source);
     if (!f.film && /^(\/film\b|(فیلم|سریال)\s*[:：])/.test(media.caption || text)) { const g = guessFilm(source); Object.assign(f, { film: !!g.title, title: g.title }); }
     if (!f.film) return false;
-    const list = await store.get('films') || [], title = String(f.title).slice(0, 120).trim();
-    const id = list.find(x => norm(x.title) === norm(title))?.id || 'f' + Date.now().toString(36);
-    const old = list.find(x => x.id === id);
-    let poster = old?.poster || '';
+    const title = String(f.title).slice(0, 120).trim(), same = x => norm(x.title) === norm(title);
+    const id = (await store.get('films') || []).find(same)?.id || 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    let poster = '';
     const bytes = media.photo ? await getPhoto(token, media.photo).catch(() => null) : null;
     if (bytes) { await store.put('poster:' + id, bytes); poster = `${origin}/poster/${chat}/${id}?k=${await posterSig(token, chat, id)}&v=${Date.now()}`; }
     const info = [f.year, f.genre, f.imdb ? 'IMDb ' + f.imdb : ''].filter(Boolean).join(' • ').slice(0, 120);
-    const item = { id, title, type: f.type === 'series' ? 'series' : 'movie', season: Math.min(99, +f.season || 1), total: Math.min(999, +f.total || 0), info, summary: String(f.summary || '').slice(0, 300), poster, at: Date.now(), fresh: true };
-    await store.put('films', [...list.filter(x => x.id !== id), item].slice(-300));
+    /* فهرست بعد از کارهای کند خوانده می‌شود تا پست‌های هم‌زمان روی هم ننویسند */
+    const list = await store.get('films') || [], old = list.find(x => x.id === id || same(x));
+    poster = poster || old?.poster || '';
+    const item = { id: old?.id || id, title, type: f.type === 'series' ? 'series' : 'movie', season: Math.min(99, +f.season || 1), total: Math.min(999, +f.total || 0), info, summary: String(f.summary || '').slice(0, 300), poster, at: Date.now(), fresh: true };
+    await store.put('films', [...list.filter(x => x.id !== item.id), item].slice(-300));
     await say(`${old ? '🔄 به‌روز شد' : '✅ ذخیره شد'}: ${item.type === 'series' ? '📺' : '🎬'} ${title}${info ? '\n' + info : ''}${poster ? '' : '\n(پوستر نداشت)'}\nدر برنامه، بخش «فیلم و سریال» را باز کن.`);
     return true;
   }

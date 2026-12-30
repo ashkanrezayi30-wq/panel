@@ -142,11 +142,45 @@ function morningCmd(raw, replied) {
   if (/^(پاک|حذف) (کردن )?(متن ?های )?صبح ?نامه|^صبح ?نامه (رو |را )?(پاک|حذف)( کن)?$/.test(p)) return { op: 'clear' };
   const colon = t.search(/[:：\n]/), head = plain(colon < 0 ? t : t.slice(0, colon)), tail = colon < 0 ? '' : t.slice(colon + 1).trim();
   const every = /هر ?(روز|صبح)/.test(head);
-  if (colon >= 0 && /^(هر ?(روز )?)?(صبح|صبح ?نامه|صبح ?گاهی|هر ?صبح)$/.test(head)) return { op: 'add', text: tail, every };
+  if (colon >= 0 && /^(هر ?(روز )?)?(صبح|صبح ?نامه|صبح ?گاهی|هر ?صبح|پیام ?صبح( ?گاهی)?|صبح بخیر)$/.test(head)) return { op: 'add', text: tail, every };
   if (!MORNING.test(head) || !WRITE.test(head)) return null;
   const after = t.split(/(?:بنویسی?|بذار|بزار|بگذار|اضافه کنی?|ثبت کنی?)(?=$|[\s:：.،!])/).pop().replace(/^[\s:：.،!]*(که )?/, '').trim();
   return { op: 'add', text: tail || (replied || '').trim() || after, every };
 }
+
+/* پیام صبح برای همهٔ اعضا: بیت‌ها همگی از شاعران کلاسیک‌اند */
+const VERSES = [
+  ['بنی‌آدم اعضای یک پیکرند', 'که در آفرینش ز یک گوهرند', 'سعدی'],
+  ['توانا بود هر که دانا بود', 'ز دانش دل پیر برنا بود', 'فردوسی'],
+  ['یوسف گمگشته بازآید به کنعان غم مخور', 'کلبهٔ احزان شود روزی گلستان غم مخور', 'حافظ'],
+  ['برگ درختان سبز در نظر هوشیار', 'هر ورقش دفتری‌ست معرفت کردگار', 'سعدی'],
+  ['بشنو این نی چون شکایت می‌کند', 'از جدایی‌ها حکایت می‌کند', 'مولانا'],
+  ['درخت دوستی بنشان که کام دل به بار آرد', 'نهال دشمنی برکن که رنج بی‌شمار آرد', 'حافظ'],
+  ['نابرده رنج گنج میسر نمی‌شود', 'مزد آن گرفت جان برادر که کار کرد', 'سعدی'],
+  ['به نام خداوند جان و خرد', 'کز این برتر اندیشه برنگذرد', 'فردوسی'],
+  ['در نومیدی بسی امید است', 'پایان شب سیه سپید است', 'نظامی'],
+  ['آسایش دو گیتی تفسیر این دو حرف است', 'با دوستان مروت با دشمنان مدارا', 'حافظ'],
+  ['به جهان خرم از آنم که جهان خرم از اوست', 'عاشقم بر همه عالم که همه عالم از اوست', 'سعدی'],
+  ['میازار موری که دانه‌کش است', 'که جان دارد و جان شیرین خوش است', 'فردوسی'],
+  ['ای برادر تو همان اندیشه‌ای', 'مابقی تو استخوان و ریشه‌ای', 'مولانا'],
+  ['رسید مژده که ایام غم نخواهد ماند', 'چنان نماند چنین نیز هم نخواهد ماند', 'حافظ'],
+  ['بامدادی که تفاوت نکند لیل و نهار', 'خوش بود دامن صحرا و تماشای بهار', 'سعدی'],
+  ['بیا تا جهان را به بد نسپریم', 'به کوشش همه دست نیکی بریم', 'فردوسی'],
+  ['هر کسی کاو دور ماند از اصل خویش', 'باز جوید روزگار وصل خویش', 'مولانا'],
+  ['از صدای سخن عشق ندیدم خوشتر', 'یادگاری که در این گنبد دوار بماند', 'حافظ'],
+  ['سعدیا مرد نکونام نمیرد هرگز', 'مرده آن است که نامش به نکویی نبرند', 'سعدی'],
+  ['از دی که گذشت هیچ از او یاد مکن', 'فردا که نیامده‌ست فریاد مکن', 'خیام'],
+  ['دوش وقت سحر از غصه نجاتم دادند', 'واندر آن ظلمت شب آب حیاتم دادند', 'حافظ'],
+  ['تو کز محنت دیگران بی‌غمی', 'نشاید که نامت نهند آدمی', 'سعدی'],
+  ['مژده ای دل که مسیحا نفسی می‌آید', 'که ز انفاس خوشش بوی کسی می‌آید', 'حافظ'],
+  ['تا مرد سخن نگفته باشد', 'عیب و هنرش نهفته باشد', 'سعدی']
+];
+async function hubText(notes, now) {
+  const w = await weather(), [a, b, poet] = VERSES[tDay(now) % VERSES.length];
+  return [`☀️ صبح بخیر!\n📅 ${tDate(now)}`, notes.length ? '💌 ' + notes.map(n => n.text).join('\n💌 ') : '', w.length ? '🌤 هوای امروز\n' + w.join('\n') : '', `📜 ${a}\n${b}\n— ${poet}`].filter(Boolean).join('\n\n').slice(0, 4000);
+}
+const latin = t => String(t).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const hub = (env, body) => env.ROOMS.get(env.ROOMS.idFromName('members')).fetch(new Request('https://do/hub', { method: 'POST', body: JSON.stringify(body) })).then(r => r.json()).catch(() => ({}));
 
 /* دستیار هوشمند */
 const AI_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
@@ -263,6 +297,10 @@ async function webhook(request, env) {
   if (!env.BOT_TOKEN || request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== await hookKey(env.BOT_TOKEN)) return new Response('no', { status: 403 });
   const up = await request.json().catch(() => null), m = up?.message;
   if (m?.chat?.type === 'private' && m.from?.id === m.chat.id) {
+    const text = String(m.text || '');
+    if (/^\/id\b/.test(text)) { await tgSend(env.BOT_TOKEN, m.chat.id, 'شناسهٔ شما: ' + m.chat.id); return new Response('ok'); }
+    const h = await hub(env, { chat: m.chat.id, update: up.update_id, text, replied: String(m.reply_to_message?.text || m.reply_to_message?.caption || ''), admin: String(m.chat.id) === String(env.ADMIN_ID || '').trim() });
+    if (h.handled) return new Response('ok');
     const stub = env.ROOMS.get(env.ROOMS.idFromName('notify:' + m.chat.id));
     await stub.fetch(new Request('https://do/chat', { method: 'POST', body: JSON.stringify({ chat: m.chat.id, update: up.update_id, text: String(m.text || ''), media: mediaOf(m), origin: new URL(request.url).origin }) })).catch(() => {});
   }
@@ -278,6 +316,7 @@ async function notify(request, env) {
   const user = await tgUser(String(body.initData || ''), env.BOT_TOKEN);
   if (!user) return reply({ error: 'bad-init' });
   const stub = env.ROOMS.get(env.ROOMS.idFromName('notify:' + user));
+  if (!body.off) await hub(env, { chat: user });
   return stub.fetch(new Request('https://do/notify', { method: 'POST', body: JSON.stringify({ chat: user, items: body.items, prefs: body.prefs, hook: new URL(request.url).origin + '/tg', test: !!body.test, off: !!body.off }) }));
 }
 
@@ -285,6 +324,7 @@ export class Room {
   constructor(state, env) { this.env = env; this.state = state; }
   async fetch(request) {
     if (new URL(request.url).pathname.startsWith('/sync/')) return this.sync(request);
+    if (new URL(request.url).pathname === '/hub') return this.hub(await request.json());
     if (new URL(request.url).pathname === '/notify') return this.schedule(request);
     if (new URL(request.url).pathname === '/chat') return this.chat(request);
     if (new URL(request.url).pathname === '/inbox') return this.inbox(request);
@@ -428,7 +468,74 @@ export class Room {
     const times = [list[0] && (retry ? now + 60000 : list[0].at), await store.get('briefAt'), await store.get('fbAt')].filter(Number.isFinite);
     if (times.length) await store.setAlarm(Math.max(now + 1000, Math.min(...times))); else await store.deleteAlarm();
   }
+  /* فهرست اعضا و پیام صبح همگانی */
+  async hub({ chat, update, text, replied, admin }) {
+    const store = this.state.storage, now = Date.now(), key = 'm:' + chat, done = reply({ handled: true });
+    const say = t => tgSend(this.env.BOT_TOKEN, chat, t.slice(0, 4000));
+    await store.put('isHub', true);
+    const member = await store.get(key);
+    if (!member) await store.put(key, { off: false });
+    if (!await store.get('nextAt')) { const at = nextHour(await store.get('hour') ?? 8, now); await store.put('nextAt', at); await store.setAlarm(at); }
+    if (!text) return reply({});
+    if (update && await store.get('update') === update) return done;
+    await store.put('update', update);
+    const p = plain(text);
+    if (/^(\/stop|(لغو|قطع) (پیام )?صبح( بخیر)?)$/.test(p)) { await store.put(key, { off: true }); await say('پیام صبح برایت قطع شد. برای وصل شدن دوباره بنویس «وصل پیام صبح».'); return done; }
+    if (/^وصل (پیام )?صبح( بخیر)?$/.test(p)) { await store.put(key, { off: false }); await say('✅ پیام صبح دوباره برایت می‌آید.'); return done; }
+    if (!member && /^\/start\b/.test(p)) await say('سلام! 👋 از این به بعد هر صبح پیام صبح‌بخیر با هوای مشهد و کرج و یک بیت شعر برایت می‌فرستم.\nاگر نخواستی بنویس «لغو پیام صبح».');
+    if (!admin) return /^\/start\b/.test(p) && !member ? done : reply({});
+    const hour = await store.get('hour') ?? 8, notes = await store.get('notes') || [], waiting = await store.get('waiting');
+    const set = latin(p).match(/^ساعت (پیام )?صبح( بخیر)? ?[:：]? ?(\d{1,2})$/);
+    if (set && +set[3] < 24) {
+      const at = nextHour(+set[3], now);
+      await store.put('hour', +set[3]); await store.put('nextAt', at);
+      if (!(await store.get('queue'))?.length) await store.setAlarm(at);
+      await say(`✅ پیام صبح از این به بعد ساعت ${fnum(+set[3])} فرستاده می‌شود.`); return done;
+    }
+    if (/^(آزمایش|تست|نمونه) (پیام )?صبح( بخیر)?$/.test(p)) { await say(await hubText(notes, now)); return done; }
+    if (/^(تعداد )?اعضا ?[?؟]?$/.test(p)) { const all = [...(await store.list({ prefix: 'm:' })).values()]; await say(`👥 ${fnum(all.filter(x => !x.off).length)} نفر پیام صبح می‌گیرند.`); return done; }
+    let cmd = morningCmd(text, replied);
+    if (!cmd && waiting && now - waiting.at < 600000 && !/^\//.test(text)) cmd = { op: 'add', text: text.trim(), every: waiting.every };
+    if (!cmd) return reply({});
+    await store.delete('waiting');
+    if (cmd.op === 'list') await say(notes.length ? '💌 متن‌های پیام صبح همگانی:\n' + notes.map(n => `• ${n.text.slice(0, 200)}${n.every ? ' (هر روز)' : ''}`).join('\n') + '\n\nبرای حذف: «پاک کردن صبح‌نامه»' : 'متنی برای پیام صبح ثبت نشده.');
+    else if (cmd.op === 'clear') { await store.put('notes', []); await say('🗑 متن‌های پیام صبح پاک شد.'); }
+    else if (!cmd.text) { await store.put('waiting', { at: now, every: cmd.every }); await say('باشه، حالا متنی را که می‌خواهی برای همه بفرستی بنویس.'); }
+    else if (notes.length >= 5) await say('پیام صبح ۵ متن دارد. اول با «پاک کردن صبح‌نامه» خالی‌اش کن.');
+    else {
+      await store.put('notes', [...notes, { text: cmd.text.slice(0, 600), every: cmd.every }]);
+      const at = await store.get('nextAt');
+      await say(`✅ ثبت شد. ${cmd.every ? 'هر روز' : 'یک بار'} برای همهٔ اعضا فرستاده می‌شود.\n${cmd.every ? 'اولین ارسال' : 'ارسال'}: ${tDate(at)} ساعت ${tTime(at)}`);
+    }
+    return done;
+  }
+  /* ارسال دسته‌ای تا از سقف درخواست‌های کلادفلر رد نشود */
+  async hubAlarm() {
+    const store = this.state.storage, now = Date.now(), hour = await store.get('hour') ?? 8;
+    let queue = await store.get('queue') || [], next = await store.get('nextAt');
+    if (!queue.length && next && next <= now) {
+      next = nextHour(hour, now);
+      await store.put('nextAt', next);
+      const notes = await store.get('notes') || [];
+      queue = [...await store.list({ prefix: 'm:' })].filter(([, v]) => !v.off).map(([k]) => k.slice(2));
+      await store.put('queuedAt', now);
+      await store.put('text', await hubText(notes, now));
+      await store.put('notes', notes.filter(n => n.every));
+    }
+    const text = await store.get('text'), batch = queue.slice(0, 25), again = [];
+    for (const id of batch) {
+      const r = await tgSend(this.env.BOT_TOKEN, id, text).catch(() => ({ ok: false, status: 0 }));
+      if (r.status === 403) await store.delete('m:' + id);
+      else if (!r.ok && (r.status === 0 || r.status === 429 || r.status >= 500)) again.push(id);
+    }
+    queue = [...queue.slice(batch.length), ...again];
+    /* پس از دو ساعت، ارسال‌های ناموفق کنار گذاشته می‌شوند */
+    if (now - (await store.get('queuedAt') || now) > 7200000) queue = [];
+    await store.put('queue', queue);
+    await store.setAlarm(queue.length ? now + (again.length ? 30000 : 2000) : next);
+  }
   async alarm() {
+    if (await this.state.storage.get('isHub')) return this.hubAlarm();
     const store = this.state.storage, chat = await store.get('chat'), now = Date.now();
     if (!chat) return;
     let list = await store.get('items') || [], sent = await store.get('sent') || [], retry = false;

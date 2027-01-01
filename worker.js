@@ -405,12 +405,13 @@ export class Room {
     const prefs = await store.get('prefs') || {}, at = await store.get('briefAt');
     return say(prefs.brief && at ? `✅ ${cmd.every ? 'هر روز در' : 'در'} صبح‌نامه نوشته می‌شود. ${cmd.every ? 'اولین بار' : 'ارسال'}: ${tDate(at)} ساعت ${tTime(at)}` : '✅ ثبت شد، ولی صبح‌نامه خاموش است. از تنظیمات برنامه روشنش کن.');
   }
-  async addFilm(chat, media, text, origin) {
+  async addFilm(chat, media, text, origin, force) {
     const store = this.state.storage, token = this.env.BOT_TOKEN, say = t => tgSend(token, chat, t);
     const vid = media.vid, name = media.file.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._]+/g, ' ');
     const source = (media.caption || text || name).replace(/^\/film\s*/i, '').trim();
-    if (!source) {
-      if (vid) await say('اسم این فایل را نفهمیدم. دوباره بفرستش و در توضیحش بنویس «فیلم: اسم» یا «سریال: اسم قسمت ۱».');
+    if (!source && !force) {
+      if (vid) { await store.put('pendingFilm', { media, text, at: Date.now() }); await say('اسم این فایل را نفهمیدم. فقط بنویس «سریال: اسم قسمت ۱» یا «فیلم: اسم».'); return true; }
+      if (false) await say('اسم این فایل را نفهمیدم. دوباره بفرستش و در توضیحش بنویس «فیلم: اسم» یا «سریال: اسم قسمت ۱».');
       else if (!media.group) await say('برای ذخیرهٔ فیلم، عکس را همراه توضیحش بفرست یا بنویس: «فیلم: اسم»');
       return true;
     }
@@ -418,8 +419,12 @@ export class Room {
     const f = await parseFilm(this.env, source);
     if (!f.film && /^(\/film\b|(فیلم|سریال)\s*[:：])/.test(media.caption || text)) { const g = guessFilm(source); Object.assign(f, { film: !!g.title, title: g.title }); }
     if (!f.film && vid) { const n = cleanName(media.file) || guessFilm(source).title; Object.assign(f, { film: !!n, title: n, type: SERIES.test(faNum(media.file + ' ' + source)) || episodeOf(source) ? 'series' : 'movie' }); }
+    /* پستی که هوش مصنوعی نشناخت ولی نشانهٔ روشن سریال دارد */
+    if (!f.film && (media.photo || media.forwarded) && (SERIES.test(faNum(source)) || episodeOf(source))) { const t = guessFilm(source).title; Object.assign(f, { film: !!t, title: t, type: 'series' }); }
+    /* انتخاب خود کاربر بر تشخیص خودکار مقدم است */
+    if (force) { const t = force.title || (f.film && f.title) || guessFilm(source).title || cleanName(media.file); Object.assign(f, { film: !!t, title: t, type: force.type }); }
     if (!f.film) return false;
-    if (vid && (SERIES.test(faNum(media.file)) || /قسمت/.test(source) && /فصل|سریال/.test(source))) f.type = 'series';
+    if (!force && vid && (SERIES.test(faNum(media.file)) || /قسمت/.test(source) && /فصل|سریال/.test(source))) f.type = 'series';
     const title = String(f.title).slice(0, 120).trim(), same = x => norm(x.title) === norm(title);
     const id = (await store.get('films') || []).find(same)?.id || 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     let poster = '';
@@ -430,7 +435,7 @@ export class Room {
     const list = await store.get('films') || [], old = list.find(x => x.id === id || same(x));
     poster = poster || old?.poster || '';
     let files = old?.files || [];
-    const ep = vid ? episodeOf(media.file) || episodeOf(source) : 0;
+    const ep = vid ? episodeOf(media.file) || episodeOf(source) || force?.ep || 0 : 0;
     if (vid) files = [...files.filter(x => x.u !== vid.u), { ...vid, s: +(faNum(media.file + ' ' + source).match(/(?:\bS|فصل\s*)(\d{1,2})/i)?.[1] || f.season || 1), e: ep }].sort((a, b) => a.s - b.s || a.e - b.e).slice(-100);
     const item = { files, id: old?.id || id, title, type: f.type === 'series' ? 'series' : 'movie', season: Math.min(99, +f.season || 1), total: Math.min(999, +f.total || 0), info, summary: String(f.summary || '').slice(0, 300), poster, at: Date.now(), fresh: true };
     await store.put('films', [...list.filter(x => x.id !== item.id), item].slice(-300));
@@ -456,7 +461,7 @@ export class Room {
   async schedule(request) {
     const { chat, items, prefs, hook, test, off } = await request.json(), store = this.state.storage;
     if (off) {
-      for (const k of ['chat', 'items', 'prefs', 'briefAt', 'fbAt', 'fbSent', 'fbTeam', 'history', 'morning', 'waiting']) await store.delete(k);
+      for (const k of ['pendingFilm', 'chat', 'items', 'prefs', 'briefAt', 'fbAt', 'fbSent', 'fbTeam', 'history', 'morning', 'waiting']) await store.delete(k);
       await store.deleteAlarm();
       await this.tellHub(await store.get('toldChat'), false);
       return reply({ ok: true, count: 0 });
@@ -710,10 +715,20 @@ export class Room {
     let cmd = morningCmd(text || media?.caption, media?.reply);
     if (!cmd && waiting && now - waiting.at < 600000 && !/^\//.test(text)) cmd = { op: 'add', text: (text || media?.caption || '').trim(), every: waiting.every };
     if (cmd) { await this.morning(chat, cmd, now); return reply({ ok: true }); }
+    /* پاسخ «سریال» یا «فیلم» برای پستی که شناخته نشده بود */
+    const pending = await store.get('pendingFilm');
+    const pick = !media?.vid && !media?.photo && !media?.forwarded && text.trim().match(/^\/?(سریال|فیلم|film)(?:\s*[:：]\s*(.*))?$/i);
+    if (pick && pending && now - pending.at < 900000) {
+      const raw = String(pick[2] || '').trim(), title = raw.replace(/\s*(قسمت|فصل)\s*[\d۰-۹]+/g, '').trim();
+      await store.delete('pendingFilm');
+      if (await this.addFilm(chat, pending.media, pending.text, origin, { type: pick[1] === 'سریال' ? 'series' : 'movie', title, ep: episodeOf(raw) })) return reply({ ok: true });
+      await store.put('pendingFilm', pending);
+      await say(`اسمش را هم بنویس، مثلاً «${pick[1]}: نام»`); return reply({ ok: true });
+    }
     const wantsFilm = media && (media.vid || media.photo || media.caption || media.file || media.forwarded) || /^(\/film\b|(فیلم|سریال)\s*[:：])/.test(text);
     if (wantsFilm && !/^\/(start|reset)\b/.test(text)) {
       if (await this.addFilm(chat, media || {}, text, origin)) return reply({ ok: true });
-      if (!text.trim()) { await say('این پست دربارهٔ فیلم یا سریال به نظر نمی‌آید. اگر هست، بنویس «فیلم: اسم».'); return reply({ ok: true }); }
+      if (!text.trim()) { await store.put('pendingFilm', { media, text, at: now }); await say('نفهمیدم این پست فیلم است یا سریال. فقط بنویس «سریال» یا «فیلم» تا ذخیره‌اش کنم.\nاگر خواستی اسمش را هم بده: «سریال: نام»'); return reply({ ok: true }); }
     }
     if (!text.trim()) { await say('فعلاً فقط متن و پست فیلم را می‌فهمم.'); return reply({ ok: true }); }
     if (/^\/(start|reset)\b/.test(text)) { await store.delete('history'); await say('سلام! من دستیار «پنل من» هستم. هر سؤالی داری بنویس.\nبرای شروع گفتگوی تازه: /reset'); return reply({ ok: true }); }

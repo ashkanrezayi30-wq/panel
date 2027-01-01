@@ -670,6 +670,12 @@ html[data-pal] body.v-settings #app .box input[type=checkbox]{-webkit-appearance
 html[data-pal] body.v-settings #app .box input[type=checkbox]::after{content:'';position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:linear-gradient(#fff,#c9ccd6);box-shadow:0 2px 5px #000a;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
 html[data-pal] body.v-settings #app .box input[type=checkbox]:checked{background:#0a37e0}
 html[data-pal] body.v-settings #app .box input[type=checkbox]:checked::after{transform:translateX(-20px)}
+
+/* v50: پنل مدیر */
+.astat{display:grid;grid-template-columns:1fr 1fr;gap:8px}.astat div{background:#0006;border-radius:16px;padding:10px;text-align:center;box-shadow:inset 0 3px 8px #0009}.astat b{display:block;font-size:24px}.astat small{font-size:11px;color:#a9a9b4}
+.abars{display:flex;gap:6px;align-items:flex-end;justify-content:space-between}.abars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}.abars i{width:100%;max-width:26px;border-radius:8px;background:linear-gradient(#6f8bff,#0a37e0);animation:rise .8s ease-out}.abars em{font-style:normal;font-size:10px}.abars small{font-size:11px;color:#a9a9b4}
+@keyframes rise{from{height:0}}
+#adm summary{cursor:pointer;padding:6px 0;font-weight:700;font-size:13px}.amem{padding:7px 0;border-top:1px solid #ffffff18}.amem b{display:block;font-size:13px}.amem small{font-size:11px;color:#a9a9b4}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" media="print" onload="this.media='all'">
 </head>
@@ -700,7 +706,7 @@ const OCC={'2-25':'بزرگداشت فردوسی','7-20':'بزرگداشت حا�
 
 /* تلگرام */
 let tg=null,view='home';
-function initTg(){const w=window.Telegram&&Telegram.WebApp;if(tg||!w||!w.initData)return;tg=w;tg.ready();tg.expand();
+function initTg(){const w=window.Telegram&&Telegram.WebApp;if(tg||!w||!w.initData)return;tg=w;tg.ready();tg.expand();setTimeout(()=>{try{fetch(NEWS_API+'ping',{method:'POST',body:JSON.stringify({initData:tg.initData})}).catch(()=>{})}catch(e){}},800);
  try{tg.setHeaderColor('#07070a');tg.setBackgroundColor('#07070a')}catch(e){}
  tg.BackButton.onClick(()=>go('home'));go(view)}
 function markNav(v){document.querySelectorAll('.bnav button').forEach(b=>{b.classList.toggle('on',b.dataset.v===v);if(!b.firstElementChild)return})}
@@ -2023,6 +2029,34 @@ function skinSettings(){if(view!=='settings')return;
   const b=box.querySelector(':scope>b');if(!b)return;const p=pick.find(x=>b.textContent.includes(x[0]));if(!p)return;
   b.textContent=b.textContent.replace(/^[^\u0600-\u06FF]+/,'');const d=document.createElement('div');d.className='shead';d.innerHTML=`<img src="${SI[p[1]]||p[1]}" alt="">`;b.replaceWith(d);d.appendChild(b)})}
 {const s0=V.settings;V.settings=(...a)=>{s0(...a);skinSettings()};const p0=drawPair;drawPair=(...a)=>{p0(...a);skinSettings()}}
+/* پنل مدیر: آمار و پیام زمان‌بندی‌شده (فقط صاحب ربات) */
+let adm=null;
+const MOON="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#fff3b0"/><stop offset="1" stop-color="#c98a0c"/></linearGradient></defs><path d="M40 6C24 8 12 20 12 35s12 24 26 24c9 0 17-4 21-12-20 3-33-9-33-23 0-8 5-15 14-18z" fill="url(#a)"/></svg>');
+async function admCall(action,data){try{return await(await fetch(NEWS_API+'admin',{method:'POST',body:JSON.stringify({initData:tg.initData,action,data})})).json()}catch(e){return{error:'network'}}}
+async function admLoad(){if(!tg?.initData||!$('#adm'))return;if(adm)admDraw();const r=await admCall('get');if(!$('#adm'))return;
+ if(r.admin){const typing=document.activeElement?.closest?.('#adm');adm=r;if(!typing)admDraw()}
+ else if(r.unset){adm=null;$('#adm').innerHTML=`<div class="box stack" data-skin="1"><b>📊 آمار ربات</b><div class="mut">برای دیدن آمار و ارسال پیام همگانی، در Cloudflare متغیر ADMIN_ID را با این عدد بساز:</div><input readonly dir="ltr" value="${esc(r.id)}" onfocus="this.select()"></div>`}
+ else if(r.admin===false){adm=null;$('#adm').innerHTML=''}}
+function admCard(slot,title,icon,v){const night=slot==='night';
+ return`<div class="box stack" data-skin="1"><div class="shead"><img src="${icon}" alt=""><b>${title}</b></div>
+ ${night?`<label class="row"><input type="checkbox" id="an_on" ${v.on?'checked':''}><span>روشن</span></label>`:'<div class="mut">هوای مشهد و کرج و بیت شعر خودکار اضافه می‌شود.</div>'}
+ <textarea id="a_${slot}_t" maxlength="600" rows="3" dir="auto" placeholder="متن پیام…">${esc(v.text)}</textarea>
+ <select id="a_${slot}_h">${Array.from({length:24},(_,i)=>`<option value="${i}" ${i===v.hour?'selected':''}>ساعت ${pd(String(i).padStart(2,'0'))}:۰۰</option>`).join('')}</select>
+ <label class="row"><input type="checkbox" id="a_${slot}_e" ${v.every?'checked':''}><span>هر ${night?'شب':'روز'} تکرار شود</span></label>
+ <div class="row"><button onclick="admSave('${slot}')">ذخیره</button><button class="g" onclick="admTest('${slot}')">آزمایش برای خودم</button></div><div class="mut" id="a_${slot}_s"></div></div>`}
+function admDraw(){const el=$('#adm');if(!el||!adm)return;const a=adm,max=Math.max(1,...a.days.map(d=>d.users));
+ el.innerHTML=`<div class="box stack" data-skin="1"><div class="shead"><img src="${GOTH.rates}" alt=""><b>آمار ربات</b></div>
+ <div class="astat">${[['اعضا',a.total],['امروز فعال',a.today],['فعال ۷ روز',a.week],['پیام صبح قطع',a.off]].map(([t,n])=>`<div><b>${fa(n)}</b><small>${t}</small></div>`).join('')}</div>
+ <div class="mut">کاربران فعال ۷ روز گذشته</div><div class="abars">${a.days.map(d=>`<div><em>${fa(d.users)}</em><i style="height:${Math.round(d.users/max*60)+4}px"></i><small>${d.label}</small></div>`).join('')}</div>
+ <div class="mut">امروز: ${fa(a.days[6].opens)} بار باز شدن برنامه • ${fa(a.days[6].msgs)} پیام به ربات</div>
+ <details><summary>فهرست اعضا</summary>${a.list.map(u=>`<div class="amem"><b dir="auto">${esc(u.name||'بدون نام')}</b><small>${u.last?nDate(u.last):'هنوز فعالیتی ثبت نشده'} • برنامه ${fa(u.opens)} • پیام ${fa(u.msgs)}</small></div>`).join('')}</details></div>
+ ${admCard('morning','پیام صبح همگانی',SI.sun,a.morning)}${admCard('night','پیام شب همگانی',MOON,a.night)}`}
+const admData=slot=>({slot,text:$(`#a_${slot}_t`).value,hour:+$(`#a_${slot}_h`).value,every:$(`#a_${slot}_e`).checked,on:slot==='night'&&$('#an_on').checked});
+window.admSave=async slot=>{const d=admData(slot),st=$(`#a_${slot}_s`);if(slot==='night'&&d.on&&!d.text.trim()){st.textContent='اول متن پیام شب را بنویس.';return}
+ st.textContent='در حال ذخیره…';const r=await admCall('save',d);if(!r.saved){st.textContent='ذخیره نشد. VPN یا اینترنت را بررسی کن.';return}
+ adm[slot]=r[slot];st.textContent=slot==='night'&&!d.on?'✅ ذخیره شد. پیام شب خاموش است.':`✅ ذخیره شد. ارسال ساعت ${pd(d.hour)} به وقت ایران.`};
+window.admTest=async slot=>{const st=$(`#a_${slot}_s`);st.textContent='در حال ارسال…';const r=await admCall('test',admData(slot));st.textContent=r.ok?'✅ در چت ربات برایت فرستاده شد.':r.error==='empty'?'اول متن را بنویس.':'ارسال نشد.'};
+{const s1=V.settings;V.settings=(...a)=>{s1(...a);const first=document.querySelector('#app .box');if(first&&!$('#adm')){first.insertAdjacentHTML('beforebegin','<div id="adm"></div>');admLoad()}}}
 document.documentElement.dataset.pal='navy';try{tg?.setHeaderColor?.('#07070a');tg?.setBackgroundColor?.('#07070a')}catch(e){}
 document.body.className='v-home';go('home');checkRem();if(pairCode())sync();
 /* فوتبال: پنج لیگ معتبر اروپا (داده غیررسمی ESPN) */

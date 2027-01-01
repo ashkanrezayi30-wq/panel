@@ -130,7 +130,7 @@ async function briefText(prefs, items, now) {
   const soon = real.filter(x => tDay(x.at) > today && tDay(x.at) <= today + 3).slice(0, 6).map(x => `• ${new Date(x.at).toLocaleDateString('fa-IR-u-ca-persian', { timeZone: TZ, weekday: 'long' })} — ${short(x.text)}`);
   const game = (m || []).filter(x => tDay(x.at) === today).map(x => `• ${tTime(x.at)} — ${x.home} 🆚 ${x.away}`);
   const part = (title, list) => list.length ? `\n\n${title}\n${list.join('\n')}` : '';
-  return `☀️ صبح بخیر!\n📅 ${tDate(now)}` + part('🌤 هوا', w) + (todo.length ? part('📌 امروز', todo) : '\n\n📌 امروز یادآوری ثبت نشده.') + part('✅ کارها', (prefs.tasks || []).map(t => '• ' + t)) + part('⏳ روزهای بعد', soon) + part('⚽️ بازی امروز', game) + part('💌 یادداشت تو', (prefs.notes || []).map(n => n.text));
+  return `☀️ صبح بخیر!\n📅 ${tDate(now)}` + part('🌤 هوا', w) + (todo.length ? part('📌 امروز', todo) : '\n\n📌 امروز یادآوری ثبت نشده.') + part('✅ کارها', (prefs.tasks || []).map(t => '• ' + t)) + part('⏳ روزهای بعد', soon) + part('⚽️ بازی امروز', game) + part('💌 یادداشت تو', (prefs.notes || []).map(n => n.text)) + part('💌 پیام امروز', prefs.shared?.notes || []) + (prefs.shared?.verse ? '\n\n' + prefs.shared.verse : '');
 }
 
 /* متن دلخواه برای صبح‌نامه */
@@ -175,9 +175,10 @@ const VERSES = [
   ['مژده ای دل که مسیحا نفسی می‌آید', 'که ز انفاس خوشش بوی کسی می‌آید', 'حافظ'],
   ['تا مرد سخن نگفته باشد', 'عیب و هنرش نهفته باشد', 'سعدی']
 ];
+const verse = now => { const [a, b, poet] = VERSES[tDay(now) % VERSES.length]; return `📜 ${a}\n${b}\n— ${poet}`; };
 async function hubText(notes, now) {
-  const w = await weather(), [a, b, poet] = VERSES[tDay(now) % VERSES.length];
-  return [`☀️ صبح بخیر!\n📅 ${tDate(now)}`, notes.length ? '💌 ' + notes.map(n => n.text).join('\n💌 ') : '', w.length ? '🌤 هوای امروز\n' + w.join('\n') : '', `📜 ${a}\n${b}\n— ${poet}`].filter(Boolean).join('\n\n').slice(0, 4000);
+  const w = await weather();
+  return [`☀️ صبح بخیر!\n📅 ${tDate(now)}`, notes.length ? '💌 ' + notes.map(n => n.text).join('\n💌 ') : '', w.length ? '🌤 هوای امروز\n' + w.join('\n') : '', verse(now)].filter(Boolean).join('\n\n').slice(0, 4000);
 }
 const latin = t => String(t).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 const hub = (env, body) => env.ROOMS.get(env.ROOMS.idFromName('members')).fetch(new Request('https://do/hub', { method: 'POST', body: JSON.stringify(body) })).then(r => r.json()).catch(() => ({}));
@@ -246,11 +247,15 @@ async function lookup(env, history, text) {
 }
 
 /* فیلم و سریال: پیام یا فوروارد کانال → فهرست برنامه */
+/* نام فایل بدون برچسب‌های کیفیت و شمارهٔ قسمت */
+const cleanName = f => String(f || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._]+/g, ' ').replace(/\s*(\bS\d{1,2}\s?E\d{1,3}\b|\b(19|20)\d\d\b|\b(2160|1080|720|480|360)p\b|\b(WEB-?DL|WEBRip|BluRay|HDTV|x26[45])\b|@\w+).*$/i, '').trim();
+const episodeOf = t => { const x = faNum(t); return +(x.match(/S\d{1,2}\s?E(\d{1,3})/i)?.[1] || x.match(/(?:قسمت|\bE|\bepisode)\s*(\d{1,3})/i)?.[1] || 0); };
 /* نشانه‌های قطعی سریال؛ «قسمت» تنها کافی نیست چون دنبالهٔ فیلم هم «قسمت دوم» دارد */
 const SERIES = /سریال|مینی[\s\u200c-]?سریال|فصل\s*(\d|اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم)|\bS\d{1,2}\s?E\d{1,3}\b|\bseason\s*\d|\b(tv )?series\b/i;
 const mediaOf = m => {
   const sizes = m.photo || [], p = sizes.filter(x => x.width <= 800).pop() || sizes[0], v = m.video || m.document;
-  return { photo: p?.file_id || v?.thumbnail?.file_id || v?.thumb?.file_id || '', caption: String(m.caption || ''), file: String(v?.file_name || ''),
+  const vid = m.video ? ['v', m.video] : m.document && /^video\/|\.(mkv|mp4|avi|mov|webm|m4v)$/i.test(m.document.mime_type + ' ' + m.document.file_name) ? ['d', m.document] : null;
+  return { vid: vid ? { id: vid[1].file_id, u: vid[1].file_unique_id, k: vid[0], size: vid[1].file_size || 0 } : null, photo: p?.file_id || v?.thumbnail?.file_id || v?.thumb?.file_id || '', caption: String(m.caption || ''), file: String(v?.file_name || ''),
     forwarded: !!(m.forward_origin || m.forward_date), group: String(m.media_group_id || ''),
     reply: String(m.reply_to_message?.text || m.reply_to_message?.caption || '') };
 };
@@ -299,7 +304,7 @@ async function webhook(request, env) {
   if (m?.chat?.type === 'private' && m.from?.id === m.chat.id) {
     const text = String(m.text || '');
     if (/^\/id\b/.test(text)) { await tgSend(env.BOT_TOKEN, m.chat.id, 'شناسهٔ شما: ' + m.chat.id); return new Response('ok'); }
-    const h = await hub(env, { chat: m.chat.id, update: up.update_id, text, replied: String(m.reply_to_message?.text || m.reply_to_message?.caption || ''), admin: String(m.chat.id) === String(env.ADMIN_ID || '').trim() });
+    const h = await hub(env, { chat: m.chat.id, update: up.update_id, text, name: String(m.from.first_name || ''), replied: String(m.reply_to_message?.text || m.reply_to_message?.caption || ''), admin: String(m.chat.id) === String(env.ADMIN_ID || '').trim() });
     if (h.handled) return new Response('ok');
     const stub = env.ROOMS.get(env.ROOMS.idFromName('notify:' + m.chat.id));
     await stub.fetch(new Request('https://do/chat', { method: 'POST', body: JSON.stringify({ chat: m.chat.id, update: up.update_id, text: String(m.text || ''), media: mediaOf(m), origin: new URL(request.url).origin }) })).catch(() => {});
@@ -318,6 +323,20 @@ async function notify(request, env) {
   const stub = env.ROOMS.get(env.ROOMS.idFromName('notify:' + user));
   if (!body.off) await hub(env, { chat: user });
   return stub.fetch(new Request('https://do/notify', { method: 'POST', body: JSON.stringify({ chat: user, items: body.items, prefs: body.prefs, hook: new URL(request.url).origin + '/tg', test: !!body.test, off: !!body.off }) }));
+}
+
+/* فرستادن فایل ذخیره‌شده به خود درخواست‌کننده */
+async function sendFile(request, env) {
+  const cors = { 'Access-Control-Allow-Origin': '*' };
+  if (request.method !== 'POST') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'POST' } });
+  if (!env.BOT_TOKEN) return reply({ error: 'no-token' });
+  let body;
+  try { body = JSON.parse((await request.text()).slice(0, 20000)); } catch (e) { return reply({ error: 'bad-json' }, 400); }
+  const user = await tgUser(String(body.initData || ''), env.BOT_TOKEN);
+  if (!user) return reply({ error: 'bad-init' });
+  const video = body.k === 'v';
+  const r = await tg(env.BOT_TOKEN, video ? 'sendVideo' : 'sendDocument', { chat_id: user, [video ? 'video' : 'document']: String(body.file || ''), caption: String(body.caption || '').slice(0, 200), ...(video ? { supports_streaming: true } : {}) }).catch(() => null);
+  return reply(r?.ok ? { ok: true } : { error: r?.status === 403 ? 'blocked' : 'send' });
 }
 
 export class Room {
@@ -388,15 +407,19 @@ export class Room {
   }
   async addFilm(chat, media, text, origin) {
     const store = this.state.storage, token = this.env.BOT_TOKEN, say = t => tgSend(token, chat, t);
-    const source = (media.caption || text || media.file.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._]+/g, ' ')).replace(/^\/film\s*/i, '').trim();
+    const vid = media.vid, name = media.file.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._]+/g, ' ');
+    const source = (media.caption || text || name).replace(/^\/film\s*/i, '').trim();
     if (!source) {
-      if (!media.group) await say('برای ذخیرهٔ فیلم، عکس را همراه توضیحش بفرست یا بنویس: «فیلم: اسم»');
+      if (vid) await say('اسم این فایل را نفهمیدم. دوباره بفرستش و در توضیحش بنویس «فیلم: اسم» یا «سریال: اسم قسمت ۱».');
+      else if (!media.group) await say('برای ذخیرهٔ فیلم، عکس را همراه توضیحش بفرست یا بنویس: «فیلم: اسم»');
       return true;
     }
     await tg(token, 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => {});
     const f = await parseFilm(this.env, source);
     if (!f.film && /^(\/film\b|(فیلم|سریال)\s*[:：])/.test(media.caption || text)) { const g = guessFilm(source); Object.assign(f, { film: !!g.title, title: g.title }); }
+    if (!f.film && vid) { const n = cleanName(media.file) || guessFilm(source).title; Object.assign(f, { film: !!n, title: n, type: SERIES.test(faNum(media.file + ' ' + source)) || episodeOf(source) ? 'series' : 'movie' }); }
     if (!f.film) return false;
+    if (vid && (SERIES.test(faNum(media.file)) || /قسمت/.test(source) && /فصل|سریال/.test(source))) f.type = 'series';
     const title = String(f.title).slice(0, 120).trim(), same = x => norm(x.title) === norm(title);
     const id = (await store.get('films') || []).find(same)?.id || 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     let poster = '';
@@ -406,9 +429,12 @@ export class Room {
     /* فهرست بعد از کارهای کند خوانده می‌شود تا پست‌های هم‌زمان روی هم ننویسند */
     const list = await store.get('films') || [], old = list.find(x => x.id === id || same(x));
     poster = poster || old?.poster || '';
-    const item = { id: old?.id || id, title, type: f.type === 'series' ? 'series' : 'movie', season: Math.min(99, +f.season || 1), total: Math.min(999, +f.total || 0), info, summary: String(f.summary || '').slice(0, 300), poster, at: Date.now(), fresh: true };
+    let files = old?.files || [];
+    const ep = vid ? episodeOf(media.file) || episodeOf(source) : 0;
+    if (vid) files = [...files.filter(x => x.u !== vid.u), { ...vid, s: +(faNum(media.file + ' ' + source).match(/(?:\bS|فصل\s*)(\d{1,2})/i)?.[1] || f.season || 1), e: ep }].sort((a, b) => a.s - b.s || a.e - b.e).slice(-100);
+    const item = { files, id: old?.id || id, title, type: f.type === 'series' ? 'series' : 'movie', season: Math.min(99, +f.season || 1), total: Math.min(999, +f.total || 0), info, summary: String(f.summary || '').slice(0, 300), poster, at: Date.now(), fresh: true };
     await store.put('films', [...list.filter(x => x.id !== item.id), item].slice(-300));
-    await say(`${old ? '🔄 به‌روز شد' : '✅ ذخیره شد'}: ${item.type === 'series' ? '📺' : '🎬'} ${title}${info ? '\n' + info : ''}${poster ? '' : '\n(پوستر نداشت)'}\nدر برنامه، بخش «فیلم و سریال» را باز کن.`);
+    await say(`${old ? '🔄 به‌روز شد' : '✅ ذخیره شد'}: ${item.type === 'series' ? '📺' : '🎬'} ${title}${info ? '\n' + info : ''}${poster ? '' : '\n(پوستر نداشت)'}${vid ? `\n📎 فایل${ep ? ' قسمت ' + fnum(ep) : ''} هم ذخیره شد.` : ''}\nدر برنامه، بخش «فیلم و سریال» را باز کن.`);
     return true;
   }
   async inbox(request) {
@@ -432,6 +458,7 @@ export class Room {
     if (off) {
       for (const k of ['chat', 'items', 'prefs', 'briefAt', 'fbAt', 'fbSent', 'fbTeam', 'history', 'morning', 'waiting']) await store.delete(k);
       await store.deleteAlarm();
+      await this.tellHub(await store.get('toldChat'), false);
       return reply({ ok: true, count: 0 });
     }
     const sent = new Set(await store.get('sent') || []), now = Date.now();
@@ -440,6 +467,7 @@ export class Room {
     await store.put('chat', chat);
     await store.put('items', list);
     if (prefs) await this.setPrefs(cleanPrefs(prefs), now);
+    await this.tellHub(chat, !!(await store.get('prefs'))?.brief);
     /* اتصال پیام‌های ربات به دستیار */
     const key = await hookKey(this.env.BOT_TOKEN);
     if (test || await store.get('hooked') !== hook) {
@@ -452,6 +480,12 @@ export class Room {
       if (!r.ok) return reply({ error: r.error });
     }
     return reply({ ok: true, count: list.length });
+  }
+  async tellHub(chat, on) {
+    const store = this.state.storage;
+    if (!chat || !!await store.get('told') === on) return;
+    const r = await hub(this.env, { op: 'personal', chat, on });
+    if (r.ok) { await store.put('told', on); await store.put('toldChat', chat); }
   }
   async setPrefs(p, now) {
     const store = this.state.storage, old = await store.get('prefs') || {};
@@ -469,13 +503,23 @@ export class Room {
     if (times.length) await store.setAlarm(Math.max(now + 1000, Math.min(...times))); else await store.deleteAlarm();
   }
   /* فهرست اعضا و پیام صبح همگانی */
-  async hub({ chat, update, text, replied, admin }) {
+  async hub({ op, on, chat, update, text, replied, admin, name, action, data }) {
     const store = this.state.storage, now = Date.now(), key = 'm:' + chat, done = reply({ handled: true });
+    if (op === 'seen') { await this.track(chat, name, 'opens', now); return reply({ ok: true }); }
+    if (op === 'admin') return this.admin(chat, action, data, now);
+    if (op === 'personal') { if (on) await store.put('p:' + chat, 1); else await store.delete('p:' + chat); return reply({ ok: true }); }
+    /* متن مدیر و بیت امروز، برای گذاشتن داخل صبح‌نامهٔ شخصی */
+    if (op === 'extra') {
+      const last = await store.get('last'), next = await store.get('nextAt');
+      const notes = last?.day === tDay(now) ? last.notes : next && tDay(next) === tDay(now) ? await store.get('notes') || [] : [];
+      return reply({ ok: true, notes: notes.map(n => n.text), verse: verse(now) });
+    }
     const say = t => tgSend(this.env.BOT_TOKEN, chat, t.slice(0, 4000));
     await store.put('isHub', true);
     const member = await store.get(key);
     if (!member) await store.put(key, { off: false });
-    if (!await store.get('nextAt')) { const at = nextHour(await store.get('hour') ?? 8, now); await store.put('nextAt', at); await store.setAlarm(at); }
+    if (!await store.get('nextAt')) { await store.put('nextAt', nextHour(await store.get('hour') ?? 8, now)); await this.armHub(now); }
+    if (update && await store.get('seenUpdate') !== update) { await store.put('seenUpdate', update); await this.track(chat, name, 'msgs', now); }
     if (!text) return reply({});
     if (update && await store.get('update') === update) return done;
     await store.put('update', update);
@@ -489,7 +533,7 @@ export class Room {
     if (set && +set[3] < 24) {
       const at = nextHour(+set[3], now);
       await store.put('hour', +set[3]); await store.put('nextAt', at);
-      if (!(await store.get('queue'))?.length) await store.setAlarm(at);
+      await this.armHub(now);
       await say(`✅ پیام صبح از این به بعد ساعت ${fnum(+set[3])} فرستاده می‌شود.`); return done;
     }
     if (/^(آزمایش|تست|نمونه) (پیام )?صبح( بخیر)?$/.test(p)) { await say(await hubText(notes, now)); return done; }
@@ -509,6 +553,62 @@ export class Room {
     }
     return done;
   }
+  async armHub(now, retry) {
+    const store = this.state.storage;
+    if ((await store.get('queue'))?.length) { await store.setAlarm(now + (retry ? 30000 : 2000)); return; }
+    const times = [await store.get('nextAt'), await store.get('nightAt')].filter(Number.isFinite);
+    if (times.length) await store.setAlarm(Math.max(now + 1000, Math.min(...times)));
+  }
+  async track(id, name, kind, now) {
+    const store = this.state.storage, day = tDay(now);
+    const u = await store.get('u:' + id) || { first: now, opens: 0, msgs: 0 };
+    u[kind]++; u.last = now; if (name) u.name = name.slice(0, 40);
+    await store.put('u:' + id, u);
+    let d = await store.get('d:' + day);
+    if (!d) {
+      d = { opens: 0, msgs: 0, ids: [] };
+      for (const k of (await store.list({ prefix: 'd:' })).keys()) if (+k.slice(2) < day - 30) await store.delete(k);
+    }
+    d[kind]++; if (!d.ids.includes(String(id))) d.ids.push(String(id));
+    await store.put('d:' + day, d);
+  }
+  async admin(chat, action, data, now) {
+    const store = this.state.storage, str = v => String(v || '').trim().slice(0, 600);
+    const hr = v => Math.min(23, Math.max(0, Math.trunc(Number(v)) || 0));
+    if (action === 'test') {
+      const text = str(data.text);
+      if (data.slot === 'night' && !text) return reply({ admin: true, error: 'empty' });
+      const r = await tgSend(this.env.BOT_TOKEN, chat, data.slot === 'night' ? '🌙 ' + text : await hubText(text ? [{ text }] : [], now));
+      return reply({ admin: true, ok: r.ok });
+    }
+    if (action === 'save') {
+      const text = str(data.text), hour = hr(data.hour), every = !!data.every;
+      if (data.slot === 'morning') {
+        await store.put('hour', hour); await store.put('nextAt', nextHour(hour, now));
+        await store.put('notes', text ? [{ text, every }] : []);
+      } else {
+        const on = !!data.on && !!text;
+        await store.put('night', { on, hour, text, every });
+        if (on) await store.put('nightAt', nextHour(hour, now)); else await store.delete('nightAt');
+      }
+      await this.armHub(now);
+    }
+    const members = await store.list({ prefix: 'm:' }), users = await store.list({ prefix: 'u:' });
+    const ids = [...new Set([...members.keys(), ...users.keys()].map(k => k.slice(2)))];
+    const list = ids.map(id => { const u = users.get('u:' + id) || {}; return { name: u.name || '', id, last: u.last || 0, opens: u.opens || 0, msgs: u.msgs || 0, off: !!members.get('m:' + id)?.off }; }).sort((a, b) => b.last - a.last);
+    const days = [], week = new Set();
+    for (let i = 6; i >= 0; i--) {
+      const d = await store.get('d:' + (tDay(now) - i)) || { opens: 0, msgs: 0, ids: [] };
+      d.ids.forEach(x => week.add(x));
+      days.push({ label: new Date(now - i * 86400000).toLocaleDateString('fa-IR', { timeZone: TZ, weekday: 'narrow' }), users: d.ids.length, opens: d.opens, msgs: d.msgs });
+    }
+    const notes = await store.get('notes') || [], night = await store.get('night') || { on: false, hour: 22, text: '', every: true };
+    return reply({
+      admin: true, saved: action === 'save', total: ids.length, off: list.filter(x => x.off).length, today: days[6].users, week: week.size, days, list: list.slice(0, 100),
+      morning: { hour: await store.get('hour') ?? 8, text: notes.map(n => n.text).join('\n'), every: notes.length ? notes.every(n => n.every) : true },
+      night
+    });
+  }
   /* ارسال دسته‌ای تا از سقف درخواست‌های کلادفلر رد نشود */
   async hubAlarm() {
     const store = this.state.storage, now = Date.now(), hour = await store.get('hour') ?? 8;
@@ -517,10 +617,24 @@ export class Room {
       next = nextHour(hour, now);
       await store.put('nextAt', next);
       const notes = await store.get('notes') || [];
-      queue = [...await store.list({ prefix: 'm:' })].filter(([, v]) => !v.off).map(([k]) => k.slice(2));
+      const own = await store.list({ prefix: 'p:' });
+      queue = [...await store.list({ prefix: 'm:' })].filter(([k, v]) => !v.off && !own.has('p:' + k.slice(2))).map(([k]) => k.slice(2));
+      await store.put('last', { day: tDay(now), notes });
       await store.put('queuedAt', now);
       await store.put('text', await hubText(notes, now));
       await store.put('notes', notes.filter(n => n.every));
+    } else if (!queue.length) {
+      const nightAt = await store.get('nightAt'), night = await store.get('night');
+      if (nightAt && nightAt <= now && night?.on) {
+        /* پیام شب به همه می‌رود؛ با صبح‌نامهٔ شخصی تداخلی ندارد */
+        if (now - nightAt < 3 * 3600000) {
+          queue = [...await store.list({ prefix: 'm:' })].filter(([, v]) => !v.off).map(([k]) => k.slice(2));
+          await store.put('queuedAt', now);
+          await store.put('text', '🌙 ' + night.text);
+        }
+        if (night.every) await store.put('nightAt', nextHour(night.hour, now));
+        else { await store.delete('nightAt'); await store.put('night', { ...night, on: false }); }
+      }
     }
     const text = await store.get('text'), batch = queue.slice(0, 25), again = [];
     for (const id of batch) {
@@ -532,7 +646,7 @@ export class Room {
     /* پس از دو ساعت، ارسال‌های ناموفق کنار گذاشته می‌شوند */
     if (now - (await store.get('queuedAt') || now) > 7200000) queue = [];
     await store.put('queue', queue);
-    await store.setAlarm(queue.length ? now + (again.length ? 30000 : 2000) : next);
+    await this.armHub(now, again.length > 0);
   }
   async alarm() {
     if (await this.state.storage.get('isHub')) return this.hubAlarm();
@@ -544,8 +658,9 @@ export class Room {
     if (prefs.brief && briefAt && briefAt <= now) {
       /* پیش از حذف یادآورهای رسیده تا در صبح‌نامه هم بیایند */
       await store.put('briefAt', nextHour(prefs.brief.hour, now));
+      await this.tellHub(chat, true);
       if (now - briefAt < 6 * 3600000) {
-        try { const notes = await store.get('morning') || [], r = await tgSend(this.env.BOT_TOKEN, chat, (await briefText({ ...prefs, notes }, list, now)).slice(0, 4000));
+        try { const notes = await store.get('morning') || [], shared = await hub(this.env, { op: 'extra' }), r = await tgSend(this.env.BOT_TOKEN, chat, (await briefText({ ...prefs, notes, shared }, list, now)).slice(0, 4000));
           if (r.ok) await store.put('morning', notes.filter(n => n.every)); } catch (e) {}
       }
     }
@@ -595,7 +710,7 @@ export class Room {
     let cmd = morningCmd(text || media?.caption, media?.reply);
     if (!cmd && waiting && now - waiting.at < 600000 && !/^\//.test(text)) cmd = { op: 'add', text: (text || media?.caption || '').trim(), every: waiting.every };
     if (cmd) { await this.morning(chat, cmd, now); return reply({ ok: true }); }
-    const wantsFilm = media && (media.photo || media.caption || media.file || media.forwarded) || /^(\/film\b|(فیلم|سریال)\s*[:：])/.test(text);
+    const wantsFilm = media && (media.vid || media.photo || media.caption || media.file || media.forwarded) || /^(\/film\b|(فیلم|سریال)\s*[:：])/.test(text);
     if (wantsFilm && !/^\/(start|reset)\b/.test(text)) {
       if (await this.addFilm(chat, media || {}, text, origin)) return reply({ ok: true });
       if (!text.trim()) { await say('این پست دربارهٔ فیلم یا سریال به نظر نمی‌آید. اگر هست، بنویس «فیلم: اسم».'); return reply({ ok: true }); }
@@ -645,6 +760,22 @@ async function football(u) {
   } catch (e) { return new Response('{}', { status: 502, headers }); }
 }
 
+/* آمار و پنل مدیر؛ هویت فقط از امضای تلگرام گرفته می‌شود */
+async function panel(request, env, path) {
+  if (request.method !== 'POST') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST' } });
+  if (!env.BOT_TOKEN) return reply({ error: 'no-token' });
+  let body, name = '';
+  try { body = JSON.parse((await request.text()).slice(0, 20000)); } catch (e) { return reply({ error: 'bad-json' }, 400); }
+  const init = String(body.initData || ''), user = await tgUser(init, env.BOT_TOKEN);
+  if (!user) return reply({ error: 'bad-init' });
+  try { name = String(JSON.parse(new URLSearchParams(init).get('user')).first_name || ''); } catch (e) {}
+  if (path === '/ping') return reply(await hub(env, { op: 'seen', chat: user, name }));
+  const admin = String(env.ADMIN_ID || '').trim();
+  if (!admin) return reply({ admin: false, unset: true, id: user });
+  if (String(user) !== admin) return reply({ admin: false });
+  return reply(await hub(env, { op: 'admin', chat: user, action: String(body.action || 'get'), data: body.data || {} }));
+}
+
 export default {
   async fetch(request, env) {
     const room = new URL(request.url).pathname.match(/^\/room\/([A-Z0-9]{6})$/);
@@ -657,7 +788,9 @@ export default {
       if (request.method !== 'POST') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST' } });
       return notify(request, env);
     }
+    if (url.pathname === '/ping' || url.pathname === '/admin') return panel(request, env, url.pathname);
     if (url.pathname === '/inbox') return inbox(request, env);
+    if (url.pathname === '/sendfile') return sendFile(request, env);
     const pic = url.pathname.match(/^\/poster\/(\d{1,20})\/(f[a-z0-9]{4,20})$/);
     if (pic) return env.ROOMS.get(env.ROOMS.idFromName('notify:' + pic[1])).fetch(request);
     const box = url.pathname.match(/^\/sync\/([A-Z0-9]{12})$/);
